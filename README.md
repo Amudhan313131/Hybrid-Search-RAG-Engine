@@ -11,6 +11,9 @@ unseen test queries. The files the service runs score 0.348.
 
 ## Run it
 
+> The prebuilt files are not published yet, so `docker compose up` cannot download them. Until they
+> are, [build everything yourself](#build-everything-yourself).
+
 Needs Docker, 5 GB of disk for the indexes and 1 GB for the image. The first start downloads 1.5 GB.
 
 ```bash
@@ -151,6 +154,12 @@ uv run python benchmarks/train_reranker.py --bf16
 uv run python benchmarks/tune_hybrid.py --bf16
 uv run python benchmarks/hybrid_ablation.py --bf16
 uv run python scripts/make_bundle.py search-v1
+```
+
+Then serve your own build without Docker:
+
+```bash
+uv run hybridsearch serve --bundle-url "file://$PWD/artifacts/release/search-v1"
 ```
 
 Redraw the charts from the saved results with `uv run python benchmarks/charts.py`. Run the tests
