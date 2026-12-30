@@ -1,4 +1,4 @@
-"""Evaluate BM25 product search on ESCI, under two protocols that are never mixed.
+"""Evaluate product search on ESCI, under two protocols that are never mixed.
 
 Re-ranking (ESCI Task 1): order only the products labelled for each query. This is the
 setting of published ESCI results.
@@ -62,23 +62,25 @@ def dev_queries(train: list[Query]) -> list[Query]:
     return [train[i] for i in sorted(chosen)]
 
 
-def rerank(query: Query, scores: np.ndarray) -> list[int]:
+def rerank(query: Query, label_scores: np.ndarray) -> list[int]:
     """Order the labelled products by score, breaking ties at random.
 
+    `label_scores` holds one score per labelled product, in doc-id order.
+
     Catalogue order is not neutral: on the train queries it alone scores 0.007 nDCG above
-    random. Breaking ties by doc id would credit BM25 for that. Seeding by query id keeps
-    the shuffle the same on every run.
+    random. Breaking ties by doc id would credit the system for that. Seeding by query id
+    keeps the shuffle the same on every run.
     """
-    docs = np.random.default_rng(query.query_id).permutation(sorted(query.labels))
-    return docs[np.argsort(-scores[docs], kind="stable")].tolist()
+    docs = np.array(sorted(query.labels))
+    shuffle = np.random.default_rng(query.query_id).permutation(len(docs))
+    return docs[shuffle][np.argsort(-label_scores[shuffle], kind="stable")].tolist()
 
 
-def evaluate_query(engine: ProductSearch, query: Query) -> dict[str, float]:
-    scores = engine.scores(query.text)
+def measure(query: Query, label_scores: np.ndarray, retrieved: list[int]) -> dict[str, float]:
+    """All metrics for one query, from any search system."""
     gains, published = query.gains(), query.gains(PUBLISHED_GAINS)
     exact = {doc for doc, label in query.labels.items() if label == "E"}
-    reranked = rerank(query, scores)
-    retrieved = [hit.doc_id for hit in top_k(scores, 1000)]
+    reranked = rerank(query, label_scores)
     return {
         "rerank_ndcg": ndcg(reranked, gains),
         "rerank_ndcg@10": ndcg(reranked, gains, 10),
@@ -92,6 +94,12 @@ def evaluate_query(engine: ProductSearch, query: Query) -> dict[str, float]:
         "recall@1000": recall(retrieved, exact, 1000),
         "judged@10": judged_share(retrieved, gains, 10),
     }
+
+
+def evaluate_query(engine: ProductSearch, query: Query) -> dict[str, float]:
+    scores = engine.scores(query.text)
+    retrieved = [hit.doc_id for hit in top_k(scores, 1000)]
+    return measure(query, scores[sorted(query.labels)], retrieved)
 
 
 @lru_cache(maxsize=1)

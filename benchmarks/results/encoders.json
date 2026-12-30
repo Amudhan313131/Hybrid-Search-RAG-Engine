@@ -1,0 +1,72 @@
+{
+  "queries": 500,
+  "products": 10305,
+  "chosen": "BAAI/bge-small-en-v1.5",
+  "systems": {
+    "BM25": {
+      "rerank_ndcg@10": [
+        0.7029,
+        0.6844,
+        0.7222
+      ],
+      "chosen_minus_this": [
+        0.0114,
+        -0.0035,
+        0.0262
+      ],
+      "products_per_second_fp32": null
+    },
+    "BAAI/bge-small-en-v1.5": {
+      "rerank_ndcg@10": [
+        0.7143,
+        0.6966,
+        0.7311
+      ],
+      "chosen_minus_this": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "products_per_second_fp32": 156
+    },
+    "intfloat/e5-small-v2": {
+      "rerank_ndcg@10": [
+        0.7056,
+        0.6874,
+        0.7223
+      ],
+      "chosen_minus_this": [
+        0.0087,
+        -0.0019,
+        0.0201
+      ],
+      "products_per_second_fp32": 153
+    },
+    "sentence-transformers/multi-qa-MiniLM-L6-cos-v1": {
+      "rerank_ndcg@10": [
+        0.6896,
+        0.6717,
+        0.709
+      ],
+      "chosen_minus_this": [
+        0.0246,
+        0.0121,
+        0.0377
+      ],
+      "products_per_second_fp32": 302
+    },
+    "sentence-transformers/all-MiniLM-L6-v2": {
+      "rerank_ndcg@10": [
+        0.6866,
+        0.6674,
+        0.7056
+      ],
+      "chosen_minus_this": [
+        0.0277,
+        0.0153,
+        0.0398
+      ],
+      "products_per_second_fp32": 292
+    }
+  }
+}

@@ -5,6 +5,8 @@ import json
 import time
 from pathlib import Path
 
+import numpy as np
+
 from hybridsearch import esci
 from hybridsearch.product_search import (
     IndexConfig,
@@ -15,6 +17,8 @@ from hybridsearch.product_search import (
 
 RAW_DIR = Path("data/raw")
 INDEX_DIR = Path("artifacts/bm25")
+VECTOR_DIR = Path("artifacts/vectors")
+HNSW_DIR = Path("artifacts/hnsw")
 
 
 def search(index_dir: Path, query: str, k: int) -> None:
@@ -27,16 +31,53 @@ def search(index_dir: Path, query: str, k: int) -> None:
     print(f"{len(hits)} hits in {ms:.1f} ms")
 
 
+def search_vectors(index_dir: Path, vector_dir: Path, hnsw_dir: Path, query: str, k: int) -> None:
+    from hybridsearch.encoder import Encoder, EncoderConfig
+    from hybridsearch.hnsw import HNSW
+
+    external_ids = json.loads((index_dir / "external_ids.json").read_text())
+    hnsw = HNSW.load(hnsw_dir, np.load(vector_dir / "products.npy", mmap_mode="r"))
+    vector = Encoder(EncoderConfig()).encode_queries([query])[0]
+    for rank, hit in enumerate(hnsw.search(vector, k), 1):
+        print(f"{rank:2}  {hit.score:7.3f}  {external_ids[hit.doc_id]}")
+
+
+def build_hnsw(vector_dir: Path, hnsw_dir: Path) -> None:
+    from hybridsearch.hnsw import HNSW
+
+    vectors = np.load(vector_dir / "products.npy")
+    HNSW.build(vectors, progress=lambda n: print(f"{n:,} / {len(vectors):,} products")).save(
+        hnsw_dir
+    )
+
+
+def embed(raw_dir: Path, index_dir: Path, vector_dir: Path, bf16: bool) -> None:
+    from hybridsearch.encoder import Encoder, EncoderConfig, embed_products  # heavy, optional
+
+    n_docs = json.loads((index_dir / "stats.json").read_text())["documents"]
+    embed_products(raw_dir, vector_dir, Encoder(EncoderConfig(), bf16), n_docs)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hybridsearch")
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
     parser.add_argument("--index-dir", type=Path, default=INDEX_DIR)
+    parser.add_argument("--vector-dir", type=Path, default=VECTOR_DIR)
+    parser.add_argument("--hnsw-dir", type=Path, default=HNSW_DIR)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("download", help="fetch the ESCI dataset (about 1.2 GB)")
     commands.add_parser("build", help="build the BM25 index")
+    embed_parser = commands.add_parser("embed", help="encode every product as a vector")
+    embed_parser.add_argument(
+        "--bf16",
+        action="store_true",
+        help="faster on CPUs with AMX or AVX512-BF16, slower elsewhere",
+    )
+    commands.add_parser("build-hnsw", help="build the vector index")
     search_parser = commands.add_parser("search", help="run one query")
     search_parser.add_argument("query")
     search_parser.add_argument("-k", type=int, default=10)
+    search_parser.add_argument("--vector", action="store_true", help="use HNSW, not BM25")
     args = parser.parse_args()
 
     if args.command == "download":
@@ -44,6 +85,12 @@ def main() -> None:
     elif args.command == "build":
         stats = build_product_index(args.raw_dir, args.index_dir, IndexConfig())
         print(json.dumps(stats, indent=2))
+    elif args.command == "embed":
+        embed(args.raw_dir, args.index_dir, args.vector_dir, args.bf16)
+    elif args.command == "build-hnsw":
+        build_hnsw(args.vector_dir, args.hnsw_dir)
+    elif args.vector:
+        search_vectors(args.index_dir, args.vector_dir, args.hnsw_dir, args.query, args.k)
     else:
         search(args.index_dir, args.query, args.k)
 

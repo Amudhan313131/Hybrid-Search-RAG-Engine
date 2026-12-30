@@ -40,7 +40,7 @@ Each entry: what was chosen, what else was possible, why, and what would change 
 
 **Instead of** only the 482,105 that have Task 1 labels.
 **Why** searching only labelled products is an easier problem than real search.
-**Open** building HNSW in Python over 1.2M vectors may be too slow. If so, every system in the ablation must use the same smaller corpus, and the README must say so.
+**Update** milestone 3 showed this is affordable for vectors too: encoding took about 40 minutes on a 4-core CPU and the HNSW build took 14.5 minutes. Every system is compared on the full catalogue.
 
 ## 7. Two evaluation protocols, never mixed
 
@@ -75,3 +75,35 @@ Amazon's evaluation script maps Substitute to level 2 and Complement to level 3,
 ## 12. Dev queries are held out for good
 
 The 2,000 dev queries are a fixed, seeded sample of train. The re-ranker in milestone 4 must not train on them.
+
+## 13. Encoder: bge-small-en-v1.5, on title, brand and color
+
+**Chose** from four small pretrained models by re-ranking the labelled products of 500 dev queries (`benchmarks/choose_encoder.py`).
+**Result** it beat both MiniLM models by about 0.025 nDCG@10. Against e5-small-v2 the gap of 0.009 [-0.002, 0.020] is too small to call, so that was a coin toss between equals.
+**Cost** it runs at half the speed of MiniLM. Products are encoded once, so quality mattered more.
+**Not done** fine-tuning on ESCI. That would likely help and needs a GPU. Text is cut at 64 tokens, which covers more than 95% of products in the sample.
+
+## 14. HNSW in Python compiled with Numba
+
+**Instead of** plain Python, which would take far too long at 1.2M vectors, or Rust or C++.
+**Why** the code still reads like the paper's pseudocode, and it reaches 85% of FAISS's query speed at 0.955 recall (1,028 against 1,203 queries per second, one thread each).
+**Cost** the first call has to compile, and Numba's type errors are hard to read (bug diary 4).
+
+## 15. HNSW settings: m = 16, ef_construction = 200, ef = 160
+
+**Chose** common values for m and ef_construction, the same for FAISS so the comparison is fair. They are not tuned.
+**ef = 160** is the smallest value tested that finds at least 95% of the true 10 nearest.
+**Neighbour choice** follows the paper's algorithm 4 with a strict "closer than" test.
+**Known limits**
+- *Large groups of identical vectors.* With 30 copies of each vector, searches found 72% to 79% of them. FAISS found 79% to 82%. The tempting fix, "closer than or equal", made it worse (47% to 51%). With 5 copies all were found. In the catalogue only 4 product texts appear more than 32 times, so this was left alone.
+- *Unreachable nodes.* 282 of 1,215,854 products (0.02%) cannot be reached by any path on layer 0, because later inserts removed the last link to them.
+- *Memory.* The vectors take 1.9 GB as float32 and the links another 161 MB.
+
+## 16. Measure HNSW separately from the encoder
+
+**Chose** to report vector search twice, exact and through HNSW.
+**Why** a poor result could come from the encoder or from the approximation, and the fixes are different. The gap turned out small: HNSW costs 0.002 nDCG@10 and 0.005 recall@100.
+
+## 17. Keep both BM25 and vector search
+
+**Why** neither wins outright. On the test split BM25 is better in the top 10, vector search finds more in the top 1000, and each finds about 10% of Exact products that the other misses in the top 100. Combining them is milestone 4.

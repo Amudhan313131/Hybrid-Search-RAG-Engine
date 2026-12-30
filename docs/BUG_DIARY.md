@@ -22,3 +22,10 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** the grid was centred on textbook values, and settings that affect each other were tuned one at a time.
 **Fix** added k1 = 0.05 and 0.1, and searched fields, k1 and b together. The same settings won, now with worse values on both sides of k1.
 **Lesson** a winner on the edge of a grid means the grid is too small.
+
+## 4. HNSW crashed on any index over 50,000 vectors (milestone 3)
+
+**Symptom** all tests passed, then the first build on the real catalogue failed with a Numba type error.
+**Cause** vectors are inserted in batches of 50,000. The first batch returned the entry point as a 64-bit integer, and the second needed it as 32-bit. The tests used 5,000 vectors, so no test ever reached a second batch.
+**Fix** convert it back to 32-bit. A new test shrinks the batch to 700, so it crosses several batch boundaries, and checks that the graph is identical.
+**Lesson** when code works in chunks, test with more than one chunk.

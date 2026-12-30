@@ -5,9 +5,17 @@ description = "Hybrid search and RAG engine: BM25, HNSW and a learned re-ranker,
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "numba>=0.61",
     "numpy>=2.0",
     "pyarrow>=17",
     "pystemmer>=2.2",
+]
+
+[project.optional-dependencies]
+# Only needed to turn text into vectors, so CI and BM25-only use can skip it.
+encoder = [
+    "torch>=2.5",
+    "transformers>=4.46",
 ]
 
 [project.scripts]
@@ -15,7 +23,9 @@ hybridsearch = "hybridsearch.cli:main"
 
 [dependency-groups]
 dev = [
+    "faiss-cpu>=1.9",  # reference for vector search, never used by the package itself
     "bm25s>=0.2",  # independent BM25 implementation, used only as a test reference
+    "matplotlib>=3.9",  # benchmark charts
     "pytest>=8",
     "pytrec-eval-terrier>=0.5",  # the standard TREC metrics, used only as a test reference
     "ruff>=0.6",

@@ -1,0 +1,51 @@
+# Findings log
+
+What was tried, what was measured and what it showed, including results that went the wrong way.
+Choices and their reasons are in the [decision log](DECISIONS.md), mistakes in the
+[bug diary](BUG_DIARY.md).
+
+"Dev" is 2,000 train queries held out for tuning. "Test" is the 8,956 test queries. Brackets are
+95% confidence intervals. All timings are from one Intel Xeon at 2.10 GHz with 4 cores.
+
+## Milestone 1: data and BM25 index (30 Dec 2026)
+
+| Finding | Evidence |
+|---|---|
+| The download matches the published dataset. | English Task 1: 29,844 queries and 601,354 labels, the same as the dataset's table. |
+| The US catalogue has 1,215,854 products, of which 482,105 have a Task 1 label. | Counted from the files. |
+| Our BM25 scores are right. | They match a brute-force scorer and the `bm25s` library in tests, and 12 real results recomputed from raw text. |
+| Common words dominate the cost. | "and" is in 967,848 products. Query p50 was 8.3 ms, p99 was 55.2 ms. |
+| Over half of the vocabulary is noise. | 465,575 of 856,854 terms appear in one product only. |
+| BM25 ignores meaning. | "hdmi cable without ethernet" returned cables with Ethernet. "red running shoes women" ranked fuzzy slippers second. |
+
+## Milestone 2: evaluation and BM25 tuning (30 Dec 2026)
+
+| Finding | Evidence |
+|---|---|
+| Our metrics are right. | They match `trec_eval` on 200 random queries in tests, and to within 1e-15 on 600 real ones. |
+| Amazon's published 0.83 nDCG was scored with two labels swapped. | Their evaluation script gives Substitute 0.01 and Complement 0.1. Their training code does the opposite. |
+| Random ordering already scores 0.747 nDCG on Task 1. | Exact expected value over the test queries. |
+| Catalogue order hints at relevance. | It scores 0.007 [0.0055, 0.0084] above random on the 20,888 train queries. Reverse order scores 0.021 below. |
+| Stemming helps for every choice of text fields. | Dev nDCG@10 rises by 0.014 to 0.022. |
+| Longer text finds more but ranks worse. | With descriptions, dev recall@100 is 0.520 against 0.507, but nDCG@10 is 0.284 against 0.297. |
+| Titles want a very low k1. | Best is k1 = 0.2, b = 1.0. Textbook k1 = 1.2, b = 0.75 scores 0.277 on dev, the tuned values 0.297. |
+| Dropping stop words from queries changes speed, not quality. | nDCG@10 changes by -0.0005 [-0.0025, 0.0014]. p99 falls from 20.8 to 13.1 ms. |
+| Tuning holds up on unseen queries. | Test nDCG@10 rises from 0.253 to 0.288, a gain of 0.035 [0.031, 0.039]. |
+| Most results have no label. | Only 29% of the tuned top 10 is labelled, so absolute scores understate quality. |
+
+## Milestone 3: vectors and HNSW (30 Dec 2026)
+
+| Finding | Evidence |
+|---|---|
+| Encoding the whole catalogue on a CPU is practical. | About 40 minutes in total with bfloat16 and batches of 256, partly while other jobs ran. A sample ran at 627 products per second, against 165 at full precision with batches of 64. |
+| bfloat16 hardly changes the vectors. | Lowest cosine similarity to full precision was 0.99988 on 4,000 products. |
+| bge-small and e5-small are too close to separate. | Gap of 0.009 [-0.002, 0.020] in re-ranking nDCG@10 on 500 dev queries. Both beat MiniLM. |
+| Our HNSW is as accurate as FAISS's. | Recall@10 is within 0.01 at every ef from 10 to 640. At ef = 160: 0.955 against 0.956. |
+| It is slightly slower than FAISS to search. | 1,028 against 1,203 queries per second at ef = 160. |
+| It built faster than FAISS here. | 868 s against 1,308 s, one thread each. One run each, so treat it as rough. |
+| HNSW is about 190 times faster than exact search at 0.955 recall. | 1,028 against 5.5 queries per second. It computes 2,292 distances per query, not 1.2 million. |
+| **Vector search alone ranks worse than BM25.** | Test nDCG@10 is 0.263 against 0.288, a gap of -0.025 [-0.030, -0.021]. |
+| Part of that gap may be missing labels. | Only 26% of its top 10 is labelled, against 29% for BM25. When both order the same labelled products, vector search wins: 0.840 against 0.829, a gap of 0.011 [0.009, 0.014]. |
+| Vector search finds more when it looks deeper. | Test recall@1000 is 0.741 against 0.709. At 100 the two are level. |
+| The two find different products. | Of the Exact products, 40% are in both top 100s, 10% only in BM25's and 10% only in vector search's. |
+| Groups of 30 or more identical vectors break HNSW, ours and FAISS's. | See decision 15. |
