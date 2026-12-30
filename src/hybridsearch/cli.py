@@ -6,42 +6,24 @@ import time
 from pathlib import Path
 
 from hybridsearch import esci
-from hybridsearch.bm25 import BM25
-from hybridsearch.inverted_index import InvertedIndex, build_index
-from hybridsearch.tokenize import tokenize
+from hybridsearch.product_search import (
+    IndexConfig,
+    ProductSearch,
+    QueryConfig,
+    build_product_index,
+)
 
 RAW_DIR = Path("data/raw")
 INDEX_DIR = Path("artifacts/bm25")
 
 
-def build(raw_dir: Path, index_dir: Path) -> None:
-    start = time.perf_counter()
-    products = esci.iter_products(raw_dir / esci.PRODUCTS)
-    index = build_index((p.product_id, tokenize(p.text)) for p in products)
-    seconds = time.perf_counter() - start
-    index.save(index_dir)
-    stats = {
-        "documents": index.n_docs,
-        "terms": len(index.vocab),
-        "postings": index.n_postings,
-        "tokens": int(index.doc_lens.sum()),
-        "build_seconds": round(seconds, 1),
-        "bytes_on_disk": sum(
-            f.stat().st_size for f in index_dir.iterdir() if f.name != "stats.json"
-        ),
-    }
-    (index_dir / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
-    print(json.dumps(stats, indent=2))
-
-
 def search(index_dir: Path, query: str, k: int) -> None:
-    index = InvertedIndex.load(index_dir)
-    engine = BM25(index)
+    engine = ProductSearch.load(index_dir, QueryConfig())
     start = time.perf_counter()
-    hits = engine.search(tokenize(query), k)
+    hits = engine.search(query, k)
     ms = (time.perf_counter() - start) * 1000
-    for rank, hit in enumerate(hits, 1):
-        print(f"{rank:2}  {hit.score:7.3f}  {index.external_ids[hit.doc_id]}")
+    for rank, (hit, product_id) in enumerate(zip(hits, engine.product_ids(hits), strict=True), 1):
+        print(f"{rank:2}  {hit.score:7.3f}  {product_id}")
     print(f"{len(hits)} hits in {ms:.1f} ms")
 
 
@@ -60,7 +42,8 @@ def main() -> None:
     if args.command == "download":
         esci.download(args.raw_dir)
     elif args.command == "build":
-        build(args.raw_dir, args.index_dir)
+        stats = build_product_index(args.raw_dir, args.index_dir, IndexConfig())
+        print(json.dumps(stats, indent=2))
     else:
         search(args.index_dir, args.query, args.k)
 

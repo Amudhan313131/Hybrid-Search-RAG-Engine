@@ -60,8 +60,10 @@ class InvertedIndex:
         (directory / "external_ids.json").write_text(json.dumps(self.external_ids))
 
     @classmethod
-    def load(cls, directory: Path) -> "InvertedIndex":
-        arrays = {name: np.load(directory / f"{name}.npy") for name in _ARRAYS}
+    def load(cls, directory: Path, mmap: bool = False) -> "InvertedIndex":
+        """Read a saved index. With `mmap`, processes on one machine share the arrays."""
+        mode = "r" if mmap else None
+        arrays = {name: np.load(directory / f"{name}.npy", mmap_mode=mode) for name in _ARRAYS}
         terms = json.loads((directory / "vocab.json").read_text())
         return cls(
             vocab={term: i for i, term in enumerate(terms)},

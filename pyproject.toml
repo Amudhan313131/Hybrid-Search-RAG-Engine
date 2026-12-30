@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
     "pyarrow>=17",
+    "pystemmer>=2.2",
 ]
 
 [project.scripts]
@@ -16,6 +17,7 @@ hybridsearch = "hybridsearch.cli:main"
 dev = [
     "bm25s>=0.2",  # independent BM25 implementation, used only as a test reference
     "pytest>=8",
+    "pytrec-eval-terrier>=0.5",  # the standard TREC metrics, used only as a test reference
     "ruff>=0.6",
 ]
 
