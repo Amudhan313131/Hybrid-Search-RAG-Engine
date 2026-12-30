@@ -50,3 +50,10 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** to avoid clearing a large array for every search, HNSW keeps one array of visited nodes and marks it with a search number. All searches shared it. The compiled code releases Python's global lock, so searches truly overlapped and skipped nodes that another search had marked.
 **Fix** each thread has its own array. A new test runs searches on 4 threads and compares them with one at a time.
 **Lesson** Python's global lock does not protect compiled code. The docstring already said "not safe to call from several threads", but a comment does not stop anyone.
+
+## 8. The download overwrote itself (milestone 5)
+
+**Symptom** after large files were split into parts, all tests passed but a real fetch stopped with "file not found" at `products.arrow`.
+**Cause** a part being downloaded and the joined file were both named `products.arrow.zst.partial`. It only happened for files that are in the top folder and not split. In the tests, every file came in two parts.
+**Fix** the joined file has its own name, and the tests now include an unsplit file in the top folder.
+**Lesson** test data should cover each shape the real data has. Running the real thing once found what the tests did not.

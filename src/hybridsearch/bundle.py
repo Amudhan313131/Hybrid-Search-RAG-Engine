@@ -30,11 +30,16 @@ def fetch(data_dir: Path, base_url: str | None = None) -> Path:
         target = folder / file["path"]
         if target.exists():  # only ever put in place after its checksum passed
             continue
-        print(f"{file['path']}: downloading {file['bytes'] / 1e6:,.0f} MB", flush=True)
         target.parent.mkdir(parents=True, exist_ok=True)
-        packed = target.with_name(target.name + ".zst.partial")
+        packed = target.with_name(target.name + ".joined.partial")
         unpacked = target.with_name(target.name + ".partial")
-        _download(f"{base_url}/{file['asset']}", packed, file["sha256"])
+        with packed.open("wb") as joined:
+            for part in file["parts"]:
+                downloaded = _download(base_url, part, target.parent)
+                with downloaded.open("rb") as source:
+                    shutil.copyfileobj(source, joined, length=1 << 20)
+        for part in file["parts"]:
+            (target.parent / part["asset"]).unlink()
         with pa.input_stream(packed, compression="zstd") as src, unpacked.open("wb") as out:
             shutil.copyfileobj(src, out, length=1 << 20)
         packed.unlink()
@@ -44,15 +49,23 @@ def fetch(data_dir: Path, base_url: str | None = None) -> Path:
     return folder
 
 
-def _download(url: str, path: Path, expected: str) -> None:
+def _download(base_url: str, part: dict, folder: Path) -> Path:
+    path = folder / part["asset"]
+    if path.exists():  # left by an interrupted fetch, after its checksum passed
+        return path
+    print(f"{part['asset']}: downloading {part['bytes'] / 1e6:,.0f} MB", flush=True)
+    partial = path.with_name(path.name + ".partial")
     digest = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=60) as response, path.open("wb") as out:
+    url = f"{base_url}/{part['asset']}"
+    with urllib.request.urlopen(url, timeout=60) as response, partial.open("wb") as out:
         while chunk := response.read(1 << 20):
             digest.update(chunk)
             out.write(chunk)
-    if digest.hexdigest() != expected:
-        path.unlink()
-        raise RuntimeError(f"{url}: checksum mismatch, expected {expected}")
+    if digest.hexdigest() != part["sha256"]:
+        partial.unlink()
+        raise RuntimeError(f"{url}: checksum mismatch, expected {part['sha256']}")
+    partial.rename(path)
+    return path
 
 
 def _to_float32(path: Path) -> None:

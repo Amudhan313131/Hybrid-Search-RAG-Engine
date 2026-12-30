@@ -22,6 +22,8 @@ from hybridsearch.bundle import MANIFEST, VECTORS
 from hybridsearch.catalogue import build_catalogue
 from hybridsearch.encoder import EncoderConfig
 
+# Smaller parts are easier to move around, and an interrupted download repeats less.
+PART_BYTES = 450_000_000
 INPUTS = ("input_ids", "attention_mask", "token_type_ids")
 
 
@@ -68,6 +70,25 @@ def export(module: torch.nn.Module, tokenizer, folder: Path, int8: bool) -> None
         full.unlink()
 
 
+def split(asset: Path) -> list[dict]:
+    """Cut a file into parts of at most PART_BYTES and return their names and checksums."""
+    size = asset.stat().st_size
+    paths = [asset]
+    if size > PART_BYTES:
+        count = -(-size // PART_BYTES)  # rounded up
+        paths = [asset.with_name(f"{asset.name}.{i}") for i in range(1, count + 1)]
+        with asset.open("rb") as source:
+            for path in paths:
+                path.write_bytes(source.read(PART_BYTES))
+        asset.unlink()
+    parts = []
+    for path in paths:
+        with path.open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        parts.append({"asset": path.name, "bytes": path.stat().st_size, "sha256": digest})
+    return parts
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="release tag, for example search-v1")
@@ -109,13 +130,12 @@ def main() -> None:
         asset = release / (name.replace("/", ".") + ".zst")
         with path.open("rb") as src, pa.CompressedOutputStream(str(asset), "zstd") as out:
             shutil.copyfileobj(src, out, length=1 << 20)
-        with asset.open("rb") as f:
-            digest = hashlib.file_digest(f, "sha256").hexdigest()
-        size = asset.stat().st_size
-        files.append({"path": name, "asset": asset.name, "bytes": size, "sha256": digest})
+        parts = split(asset)
+        size = sum(part["bytes"] for part in parts)
+        files.append({"path": name, "parts": parts})
         print(f"{name}: {path.stat().st_size / 1e6:,.1f} MB, compressed {size / 1e6:,.1f} MB")
     MANIFEST.write_text(json.dumps({"version": args.version, "files": files}, indent=2) + "\n")
-    print(f"total: {sum(f['bytes'] for f in files) / 1e6:,.0f} MB in {release}")
+    print(f"total: {sum(p['bytes'] for f in files for p in f['parts']) / 1e6:,.0f} MB in {release}")
 
 
 if __name__ == "__main__":

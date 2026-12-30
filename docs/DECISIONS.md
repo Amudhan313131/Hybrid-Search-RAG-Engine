@@ -174,7 +174,7 @@ Labelling a sample of the unlabelled results by hand would settle it.
 
 **Why** building everything takes hours. The files are too large for git, which would also keep every old version forever. A release is free and needs no new account.
 **How** `bundle.json` lists every file with its SHA-256, and is part of the code. A given commit always runs with the files it was measured with, and a damaged download is refused.
-**Size** 1.5 GB to download, 3.1 GB on disk. Vectors are sent as float16 to halve the largest file.
+**Size** 1.5 GB to download, 3.1 GB on disk. Vectors are sent as float16 to halve the largest file. Files over 450 MB are split, so an interrupted download repeats less.
 
 ## 28. Limit how many searches run at once, and refuse when the line is full
 

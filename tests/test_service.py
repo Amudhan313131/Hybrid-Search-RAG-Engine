@@ -1,5 +1,6 @@
 """The pipeline, its download and its API, on six products with stand-in models."""
 
+import hashlib
 import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -164,22 +165,22 @@ def release(tmp_path, monkeypatch):
     np.save(tmp_path / "half.npy", VECTORS.astype(np.float16))
     contents = {
         "bm25/config.json": b"{}",
+        "products.arrow": b"products",
         bundle.VECTORS: (tmp_path / "half.npy").read_bytes(),
     }
     files = []
     for path, content in contents.items():
+        packed = pa.compress(content, codec="zstd", asbytes=True)
         asset = path.replace("/", ".") + ".zst"
-        with pa.output_stream(source / asset, compression="zstd") as out:
-            out.write(content)
-        packed = source / asset
-        files.append(
-            {
-                "path": path,
-                "asset": asset,
-                "bytes": packed.stat().st_size,
-                "sha256": esci._sha256(packed),
-            }
-        )
+        pieces = {f"{asset}.1": packed[:9], f"{asset}.2": packed[9:]}
+        if path == "products.arrow":  # one file small enough not to be split
+            pieces = {asset: packed}
+        parts = []
+        for asset, data in pieces.items():
+            (source / asset).write_bytes(data)
+            sha256 = hashlib.sha256(data).hexdigest()
+            parts.append({"asset": asset, "bytes": len(data), "sha256": sha256})
+        files.append({"path": path, "parts": parts})
     manifest = tmp_path / "bundle.json"
     manifest.write_text(json.dumps({"version": "v1", "files": files}))
     monkeypatch.setattr(bundle, "MANIFEST", manifest)
@@ -192,14 +193,27 @@ def test_fetch_restores_the_files_once(release, tmp_path):
     vectors = np.load(folder / bundle.VECTORS)
     assert vectors.dtype == np.float32
     np.testing.assert_allclose(vectors, VECTORS, atol=1e-3)
-    assert not list(folder.rglob("*partial*"))
+    names = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+    assert names == {"bm25/config.json", "products.arrow", bundle.VECTORS}  # no parts left behind
     for asset in release.iterdir():
         asset.unlink()
     assert bundle.fetch(tmp_path / "data", release.as_uri()) == folder  # nothing downloaded
 
 
 def test_fetch_rejects_a_damaged_file(release, tmp_path):
-    (release / "bm25.config.json.zst").write_bytes(b"not the right file")
+    (release / "bm25.config.json.zst.2").write_bytes(b"not the right file")
     with pytest.raises(RuntimeError, match="checksum mismatch"):
         bundle.fetch(tmp_path / "data", release.as_uri())
     assert not (tmp_path / "data/v1/bm25/config.json").exists()
+
+
+def test_an_interrupted_fetch_continues_with_the_missing_part(release, tmp_path):
+    missing = release / "bm25.config.json.zst.2"
+    content = missing.read_bytes()
+    missing.unlink()
+    with pytest.raises(OSError):
+        bundle.fetch(tmp_path / "data", release.as_uri())
+    missing.write_bytes(content)
+    (release / "bm25.config.json.zst.1").unlink()  # already downloaded, so not needed again
+    folder = bundle.fetch(tmp_path / "data", release.as_uri())
+    assert (folder / "bm25/config.json").read_bytes() == b"{}"
