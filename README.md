@@ -3,40 +3,59 @@
 Product search with BM25, HNSW and a learned re-ranker, followed by cited question answering over
 financial filings. The indexes are written from scratch.
 
-**Status: milestone 4 of 10.** The full search pipeline is built and measured: BM25 and vector search
-are fused, then a re-ranker trained on shopping queries reorders the top 50. The API is next. Until
-then the `search` command runs BM25 or vector search, not the full pipeline.
+**Status: milestone 5 of 10.** Product search is finished: BM25 and vector search are fused, a trained
+re-ranker reorders the top 50, and an API serves the result. Question answering over filings is next.
 
 **Headline:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
-unseen test queries.
+unseen test queries. The files the service runs score 0.348.
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/), about 2 GB of disk and 2 GB of free memory.
+Needs Docker, 5 GB of disk for the indexes and 1 GB for the image. The first start downloads 1.5 GB.
 
 ```bash
-uv sync
-uv run hybridsearch download
-uv run hybridsearch build
-uv run hybridsearch search "usb c cable 6ft"
+docker compose up
 ```
-
-Vector search needs another 8 GB of disk on Linux (mostly PyTorch), plus the time to encode 1.2 million products. That took
-about 40 minutes on a 4-core server CPU. Use `--bf16` only if your CPU has AMX or AVX512-BF16.
 
 ```bash
-uv sync --extra encoder
-uv run hybridsearch embed --bf16
-uv run hybridsearch build-hnsw
-uv run hybridsearch search --vector "usb c cable 6ft"
+curl "localhost:8000/search?q=red+running+shoes&k=5"
 ```
 
-Tests: `uv run pytest`
+`k` is the number of results, up to 100. Add `rerank=false` for faster, less accurate results. The
+API's own documentation is at `localhost:8000/docs`.
+
+## How a search works
+
+```mermaid
+flowchart LR
+    Q[Query] --> B["BM25<br/>top 1,000"]
+    Q --> E["Encoder<br/>bge-small"] --> H["HNSW<br/>top 1,000"]
+    B --> F["Fuse scores<br/>0.6 and 0.4"]
+    H --> F
+    F --> R["Re-rank the top 50<br/>trained cross-encoder"]
+    R --> A[Results]
+```
+
+## Latency under load
+
+![p50 and p99 latency by requests per second](benchmarks/results/load_test.svg)
+
+| Requests per second | 2 | 4 | 6 | 8 | 10 | 12 |
+|---|---|---|---|---|---|---|
+| p50 | 113 ms | 108 ms | 105 ms | 111 ms | 121 ms | 137 ms |
+| p99 | 210 ms | 203 ms | 228 ms | 245 ms | 317 ms | 433 ms |
+
+The most it answered was 15.5 searches per second, or 74.2 without the re-ranker. Measured on the
+Docker container with 4 cores of an Intel Xeon at 2.10 GHz, 500 dev queries for each column. Requests
+arrive at random moments, and the load generator ran on the same 4 cores. Reproduce with
+`uv run python benchmarks/load_test.py docker --rates 2 4 6 8 10 12` while the container is running.
 
 ## What each component adds
 
 ESCI test split, 8,956 English queries, searching all 1,215,854 products. Brackets are 95% bootstrap
 confidence intervals. All settings and the re-ranker's training used train queries only.
+
+![nDCG@10 for each combination of components](benchmarks/results/ablation.svg)
 
 | System | nDCG@10 | Recall@100 | nDCG@10, labelled results only |
 |---|---|---|---|
@@ -52,27 +71,8 @@ Only a third of the final top 10 has a label. The rest count as wrong in the fir
 use those to compare systems, not as absolute quality. Re-ranking the top 50 cannot change
 recall@100.
 
-Time per query, one at a time with no server, on 4 cores of an Intel Xeon at 2.10 GHz, 500 dev
-queries:
-
-| Precision | Encode query | BM25 | HNSW | Fuse | Re-rank 50 | Total p50 | Total p99 |
-|---|---|---|---|---|---|---|---|
-| bf16 (needs AMX or AVX512-BF16) | 13.6 ms | 11.4 ms | 4.7 ms | 1.6 ms | 75.1 ms | 109.9 ms | 211.3 ms |
-| fp32 | 15.0 ms | 12.8 ms | 5.8 ms | 1.7 ms | 230.2 ms | 273.3 ms | 520.9 ms |
-
-Each step shows its median. Timings moved by 20% or more between runs.
-
-To reproduce, run the steps in "Run it", then these. Leave out `--bf16` if your CPU lacks it.
-Training took 58 minutes and
-the ablation about 30.
-
-```bash
-uv run python benchmarks/tune_bm25.py
-uv run python benchmarks/train_reranker.py --bf16
-uv run python benchmarks/tune_hybrid.py --bf16
-uv run python benchmarks/hybrid_ablation.py --bf16
-uv run python benchmarks/hybrid_latency.py --bf16
-```
+The ablation ran the models in PyTorch. The service uses smaller 8-bit weights, which changed
+nDCG@10 by -0.0005 [-0.0011, 0.0001] on the same queries.
 
 ## Each search system on its own
 
@@ -125,6 +125,36 @@ ef_construction = 200), 2,000 dev queries. Reproduce with `uv run python benchma
 
 Single process, Intel Xeon at 2.10 GHz. Query times cover 500 dev queries, scoring and top 10 only,
 with no server.
+
+## Known limits
+
+- Only a third of the top 10 has a label, so true quality is not known.
+- US English products only.
+- The service was not tested on ARM, or on older CPUs without VNNI instructions, where 8-bit models
+  can lose more accuracy.
+- Large groups of identical vectors reduce HNSW's recall ([decision 15](docs/DECISIONS.md)).
+
+## Build everything yourself
+
+Needs [uv](https://docs.astral.sh/uv/), 20 GB of disk and 12 GB of memory. On a 4-core server CPU,
+encoding the products took about 40 minutes, training 58 and the ablation about 30. Leave out
+`--bf16` if your CPU has neither AMX nor AVX512-BF16.
+
+```bash
+uv sync --extra encoder --extra service
+uv run hybridsearch download
+uv run hybridsearch build
+uv run hybridsearch embed --bf16
+uv run hybridsearch build-hnsw
+uv run python benchmarks/tune_bm25.py
+uv run python benchmarks/train_reranker.py --bf16
+uv run python benchmarks/tune_hybrid.py --bf16
+uv run python benchmarks/hybrid_ablation.py --bf16
+uv run python scripts/make_bundle.py search-v1
+```
+
+Redraw the charts from the saved results with `uv run python benchmarks/charts.py`. Run the tests
+with `uv run pytest`.
 
 ## Docs
 

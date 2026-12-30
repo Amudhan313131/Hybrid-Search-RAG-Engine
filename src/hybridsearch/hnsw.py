@@ -15,6 +15,7 @@ The loops are plain Python compiled by Numba. Vectors must have unit length, and
 
 import heapq
 import json
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
@@ -189,8 +190,15 @@ class HNSW:
         self.m = m
         self.ef_construction = ef_construction
         self._entry = np.int32(entry)
-        self._visited = np.zeros(len(graph.levels) + 1, dtype=np.int32)
+        self._scratch = threading.local()
         self.distances_computed = 0  # over all searches: a cost that does not depend on hardware
+
+    def _visited(self) -> np.ndarray:
+        """This thread's own `visited` array. Compiled searches run truly in parallel, so
+        sharing one array would make them skip nodes that another search had seen."""
+        if not hasattr(self._scratch, "visited"):
+            self._scratch.visited = np.zeros(len(self.graph.levels) + 1, dtype=np.int32)
+        return self._scratch.visited
 
     @classmethod
     def build(
@@ -233,10 +241,9 @@ class HNSW:
         """Return about the k nearest nodes, best first, scored by dot product.
 
         ef: how many nodes to keep while searching. More gives better recall, slower. The
-        default finds 95% of the true 10 nearest products (benchmarks/hnsw_curve.py). Not safe
-        to call from several threads at once, because searches share one `visited` array.
+        default finds 95% of the true 10 nearest products (benchmarks/hnsw_curve.py).
         """
-        nearest, computed = _search(self.graph, query, self._entry, max(ef, k), self._visited)
+        nearest, computed = _search(self.graph, query, self._entry, max(ef, k), self._visited())
         self.distances_computed += computed
         return [Hit(int(node), 1.0 - float(distance)) for distance, node in nearest[:k]]
 

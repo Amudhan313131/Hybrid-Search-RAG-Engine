@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -19,6 +20,7 @@ RAW_DIR = Path("data/raw")
 INDEX_DIR = Path("artifacts/bm25")
 VECTOR_DIR = Path("artifacts/vectors")
 HNSW_DIR = Path("artifacts/hnsw")
+SERVICE_DIR = Path("artifacts/service")
 
 
 def search(index_dir: Path, query: str, k: int) -> None:
@@ -58,6 +60,18 @@ def embed(raw_dir: Path, index_dir: Path, vector_dir: Path, bf16: bool) -> None:
     embed_products(raw_dir, vector_dir, Encoder(EncoderConfig(), bf16), n_docs)
 
 
+def serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from hybridsearch.api import create_app
+    from hybridsearch.bundle import fetch
+    from hybridsearch.hybrid import HybridSearch
+
+    folder = fetch(args.service_dir, args.bundle_url)
+    app = create_app(lambda: HybridSearch.load(folder, args.threads), args.parallel)
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hybridsearch")
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
@@ -78,6 +92,23 @@ def main() -> None:
     search_parser.add_argument("query")
     search_parser.add_argument("-k", type=int, default=10)
     search_parser.add_argument("--vector", action="store_true", help="use HNSW, not BM25")
+    fetch_parser = commands.add_parser("fetch", help="download the prebuilt indexes and models")
+    serve_parser = commands.add_parser("serve", help="run the search API, fetching first")
+    for service_parser in (fetch_parser, serve_parser):
+        service_parser.add_argument("--service-dir", type=Path, default=SERVICE_DIR)
+        service_parser.add_argument(
+            "--bundle-url",
+            default=os.environ.get("HYBRIDSEARCH_BUNDLE_URL"),
+            help="download from here, not GitHub",
+        )
+    serve_parser.add_argument("--host", default="127.0.0.1")
+    serve_parser.add_argument("--port", type=int, default=8000)
+    serve_parser.add_argument(
+        "--parallel", type=int, default=os.cpu_count(), help="searches run at once"
+    )
+    serve_parser.add_argument(
+        "--threads", type=int, default=os.cpu_count(), help="re-ranking threads, shared"
+    )
     args = parser.parse_args()
 
     if args.command == "download":
@@ -89,6 +120,12 @@ def main() -> None:
         embed(args.raw_dir, args.index_dir, args.vector_dir, args.bf16)
     elif args.command == "build-hnsw":
         build_hnsw(args.vector_dir, args.hnsw_dir)
+    elif args.command == "fetch":
+        from hybridsearch.bundle import fetch
+
+        print(fetch(args.service_dir, args.bundle_url))
+    elif args.command == "serve":
+        serve(args)
     elif args.vector:
         search_vectors(args.index_dir, args.vector_dir, args.hnsw_dir, args.query, args.k)
     else:

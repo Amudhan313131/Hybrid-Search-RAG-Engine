@@ -43,3 +43,10 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** the slowest queries each had one step about 245 ms too long, and it was not always the same step. Python's garbage collector was scanning everything loaded at startup, about 476,000 objects. Logging its runs showed 8 full scans in 520 queries, each 233 to 282 ms.
 **Fix** `gc.freeze()` after loading tells the collector to skip those objects. No scan over 20 ms was left, and p99 fell from 337 to 167 ms in a before-and-after run. The median did not change.
 **Lesson** look at the slowest requests one by one. The API in milestone 5 needs the same call at startup.
+
+## 7. Vector search gave wrong answers when used in parallel (milestone 5)
+
+**Symptom** found while reading the code before building the API, then reproduced: with 4 threads, 1,330 of 2,000 queries returned different results from the same queries run one at a time. Nothing crashed.
+**Cause** to avoid clearing a large array for every search, HNSW keeps one array of visited nodes and marks it with a search number. All searches shared it. The compiled code releases Python's global lock, so searches truly overlapped and skipped nodes that another search had marked.
+**Fix** each thread has its own array. A new test runs searches on 4 threads and compares them with one at a time.
+**Lesson** Python's global lock does not protect compiled code. The docstring already said "not safe to call from several threads", but a comment does not stop anyone.

@@ -70,3 +70,20 @@ Choices and their reasons are in the [decision log](DECISIONS.md), mistakes in t
 
 **Unfair to two rows** depth and blending were tuned for the full system, then reused for "BM25 +
 re-ranker" and "vectors + re-ranker". Tuning those separately might narrow the gap a little.
+
+## Milestone 5: service (30 Dec 2026)
+
+Load tests ran against the Docker container on the same 4-core machine, 500 requests each.
+
+| Finding | Evidence |
+|---|---|
+| The served system is as good as the one evaluated. | Test nDCG@10 is 0.3484 against 0.3489, a gap of -0.0005 [-0.0011, 0.0001]. |
+| It answers in about 110 ms until it nears its limit. | p50 is 105 to 113 ms and p99 203 to 245 ms at 2 to 8 requests per second. At 12, they are 137 and 433 ms. |
+| It can answer about 15 searches per second. | 15.5 and 17.3 in two runs. |
+| Re-ranking is what limits it. | Without it, 74 per second and a p50 of 43 ms at 30 requests per second. |
+| **Small batches doubled re-ranking speed.** | 17.7 against 8.3 re-rankings per second. See decision 26. |
+| 8-bit weights with small batches beat bf16 in PyTorch, with no special hardware needed. | 70 ms for 50 products, against 75 ms. The two were timed in different runs. |
+| Giving one search all the threads was the wrong design. | One batch of 50 on 4 threads: 4.8 searches per second. Four searches on one thread each: 7.3. |
+| When overloaded it refuses quickly. | At 40 requests per second it refused 302 of 600 with a 503. The ones it answered had a p50 of 2.0 s and a p99 of 2.6 s, and none failed. |
+| Memory use is modest. | 1.3 GB for the container. The indexes are read from disk, and the operating system caches up to 3.1 GB of them. |
+| HNSW was not thread-safe. | See bug diary 7. |

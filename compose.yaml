@@ -1,0 +1,16 @@
+services:
+  search:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - search-data:/data
+    environment:
+      HYBRIDSEARCH_BUNDLE_URL: # optional: download the indexes from here instead of GitHub
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      start_period: 30m # the first start downloads the indexes
+
+volumes:
+  search-data:

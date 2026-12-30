@@ -148,3 +148,43 @@ Labelling a sample of the unlabelled results by hand would settle it.
 ## 23. Report nDCG over labelled results as well
 
 **Why** most of the top 10 has no label and counts as wrong. A system can gain by returning products that happen to be labelled. Condensed nDCG removes the unlabelled results first, so a gain on both measures is much harder to explain away.
+
+## 24. Run the models with ONNX Runtime in the service
+
+**Instead of** PyTorch, which is still used to train and export them.
+**Why** the Docker image is 1.0 GB on disk. The development environment with PyTorch is 6.3 GB. At full precision both models gave exactly the same scores in ONNX Runtime.
+**Cost** an extra export step (`scripts/make_bundle.py`), and a check that the served files are as good as the ones evaluated (`benchmarks/served_quality.py`).
+
+## 25. The served re-ranker uses 8-bit weights
+
+**Chose** 8-bit integers for the re-ranker, full precision for the query encoder.
+**Why** in one batch of 50 it took 136 ms against 290 ms at full precision. The encoder takes only 7 ms, so there was little to win there.
+**Quality** nDCG@10 changed by -0.0008 (95% interval -0.0020 to 0.0004) on dev, which is what the choice was based on. The test split agrees: -0.0005 (-0.0011 to 0.0001).
+**Side effects** on dev, only 11% of queries keep exactly the same top 10 in the same order. The changes are mostly swaps between products that score almost the same. A score also depends slightly on which products share its batch.
+**Not tested** CPUs without VNNI instructions (older ones), where 8-bit models can lose more accuracy, and ARM.
+
+## 26. Re-rank in batches of 3, on threads shared by all searches
+
+**Instead of** one batch of 50 split across threads inside ONNX Runtime.
+**Why** every text is padded to the longest in its batch, so sorting by length and using small batches wastes less work. They probably fit the CPU cache better too. That part is a guess.
+**Result** with one search at a time, 147 ms became 70 ms. With four at once, 8.3 re-rankings per second became 17.7. Sizes 2 to 4 were about equal.
+**Why shared threads** a lone search can use every core, and under load no core sits idle.
+
+## 27. Prebuilt files come from a GitHub release, checksums from git
+
+**Why** building everything takes hours. The files are too large for git, which would also keep every old version forever. A release is free and needs no new account.
+**How** `bundle.json` lists every file with its SHA-256, and is part of the code. A given commit always runs with the files it was measured with, and a damaged download is refused.
+**Size** 1.5 GB to download, 3.1 GB on disk. Vectors are sent as float16 to halve the largest file.
+
+## 28. Limit how many searches run at once, and refuse when the line is full
+
+**Chose** one process that runs as many searches at once as there are cores, with up to 32 waiting. After that, new requests get a 503 straight away.
+**Why** searching is CPU work, so running more at once only makes each one slower. With no limit on the line, an overloaded server makes everyone wait until they all time out.
+**Why one process** Numba and ONNX Runtime release Python's global lock, so threads do run in parallel, and one process keeps one copy of everything in memory.
+**Measured** capacity was 9.0 searches per second with 1 at a time, 13.3 with 2, 14.7 with 4 and 15.0 with 8.
+
+## 29. Load tests send requests at a fixed rate
+
+**Instead of** only using clients that wait for each answer before sending again. Those slow down whenever the server does, so they hide the waiting that real users would see. This mistake is known as coordinated omission.
+**How** requests arrive at random moments at a set average rate, and latency counts from when each one was due.
+**Limit** the load generator shares the machine's 4 cores with the server, so real capacity is probably a little higher.

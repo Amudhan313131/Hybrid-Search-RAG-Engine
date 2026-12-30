@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import faiss
 import numpy as np
 import pytest
@@ -154,3 +156,10 @@ def test_small_groups_of_identical_vectors_are_all_found():
     for group in range(500):
         found = {h.doc_id for h in index.search(vectors[group * 5], 5, ef=100)}
         assert found == set(range(group * 5, group * 5 + 5))
+
+
+def test_parallel_searches_do_not_disturb_each_other(data, index):
+    queries = np.repeat(data[1], 10, axis=0)
+    alone = [index.search(q) for q in queries]
+    with ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(index.search, queries)) == alone

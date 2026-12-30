@@ -1,0 +1,147 @@
+{
+  "parallel=1": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 9.03,
+    "by_rate": [
+      {
+        "requests_per_second": 8.0,
+        "requests": 300,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 223.3,
+        "p99_ms": 1249.8
+      }
+    ]
+  },
+  "parallel=2": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 13.29,
+    "by_rate": [
+      {
+        "requests_per_second": 8.0,
+        "requests": 300,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 135.6,
+        "p99_ms": 361.8
+      }
+    ]
+  },
+  "parallel=4": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 14.68,
+    "by_rate": [
+      {
+        "requests_per_second": 8.0,
+        "requests": 300,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 132.9,
+        "p99_ms": 324.2
+      }
+    ]
+  },
+  "parallel=8": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 14.97,
+    "by_rate": [
+      {
+        "requests_per_second": 8.0,
+        "requests": 300,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 137.4,
+        "p99_ms": 337.1
+      }
+    ]
+  },
+  "docker": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 15.48,
+    "by_rate": [
+      {
+        "requests_per_second": 2.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 112.9,
+        "p99_ms": 209.7
+      },
+      {
+        "requests_per_second": 4.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 107.8,
+        "p99_ms": 202.8
+      },
+      {
+        "requests_per_second": 6.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 105.4,
+        "p99_ms": 228.4
+      },
+      {
+        "requests_per_second": 8.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 111.4,
+        "p99_ms": 245.3
+      },
+      {
+        "requests_per_second": 10.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 121.0,
+        "p99_ms": 317.1
+      },
+      {
+        "requests_per_second": 12.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 137.4,
+        "p99_ms": 433.2
+      }
+    ]
+  },
+  "docker, overloaded": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 17.16,
+    "by_rate": [
+      {
+        "requests_per_second": 40.0,
+        "requests": 600,
+        "refused": 302,
+        "failed": 0,
+        "p50_ms": 2017.3,
+        "p99_ms": 2561.7
+      }
+    ]
+  },
+  "docker, no re-ranker": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cores": 4,
+    "capacity_per_second": 74.24,
+    "by_rate": [
+      {
+        "requests_per_second": 30.0,
+        "requests": 500,
+        "refused": 0,
+        "failed": 0,
+        "p50_ms": 43.3,
+        "p99_ms": 83.0
+      }
+    ]
+  }
+}

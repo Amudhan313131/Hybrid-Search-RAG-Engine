@@ -12,8 +12,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Only needed to turn text into vectors, so CI and BM25-only use can skip it.
+# The search API. Runs the models with ONNX Runtime, so it does not need PyTorch.
+service = [
+    "fastapi>=0.115",
+    "onnxruntime>=1.20",
+    "tokenizers>=0.20",
+    "uvicorn>=0.32",
+]
+# Only needed to encode the catalogue, train the re-ranker and export the models.
 encoder = [
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
     "torch>=2.5",
     "transformers>=4.46",
 ]
@@ -25,7 +34,9 @@ hybridsearch = "hybridsearch.cli:main"
 dev = [
     "faiss-cpu>=1.9",  # reference for vector search, never used by the package itself
     "bm25s>=0.2",  # independent BM25 implementation, used only as a test reference
+    "httpx>=0.27",  # load tests, and calling the API in tests
     "matplotlib>=3.9",  # benchmark charts
+    "onnx>=1.17",  # builds tiny models for tests
     "pytest>=8",
     "pytrec-eval-terrier>=0.5",  # the standard TREC metrics, used only as a test reference
     "ruff>=0.6",

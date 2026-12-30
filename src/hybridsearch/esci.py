@@ -6,7 +6,7 @@ https://github.com/amazon-science/esci-data (Apache-2.0)
 import hashlib
 import shutil
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -66,6 +66,11 @@ def _sha256(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def join_fields(parts: Iterable[str | None]) -> str:
+    """One text from several fields. The models were trained on exactly this format."""
+    return " \n ".join(p for p in parts if p)
+
+
 def iter_products(
     path: Path, locale: str = "us", fields: tuple[str, ...] = TEXT_FIELDS
 ) -> Iterator[Product]:
@@ -78,7 +83,7 @@ def iter_products(
         batch = batch.filter(pc.equal(batch["product_locale"], locale))
         texts = zip(*(batch[f].to_pylist() for f in fields), strict=True)
         for product_id, parts in zip(batch["product_id"].to_pylist(), texts, strict=True):
-            yield Product(product_id, " \n ".join(p for p in parts if p))
+            yield Product(product_id, join_fields(parts))
 
 
 def load_judgements(path: Path, split: str, locale: str = "us") -> pa.Table:
