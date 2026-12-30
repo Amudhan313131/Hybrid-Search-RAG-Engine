@@ -87,3 +87,4 @@ Load tests ran against the Docker container on the same 4-core machine, 500 requ
 | When overloaded it refuses quickly. | At 40 requests per second it refused 302 of 600 with a 503. The ones it answered had a p50 of 2.0 s and a p99 of 2.6 s, and none failed. |
 | Memory use is modest. | 1.3 GB for the container. The indexes are read from disk, and the operating system caches up to 3.1 GB of them. |
 | HNSW was not thread-safe. | See bug diary 7. |
+| A fresh clone runs with one command. | `docker compose up` downloaded all 21 files from the GitHub release, checked them and was ready in 43 s on a fast data-centre connection. The image was already built. |

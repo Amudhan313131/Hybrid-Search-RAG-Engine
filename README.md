@@ -11,9 +11,6 @@ unseen test queries. The files the service runs score 0.348.
 
 ## Run it
 
-> The prebuilt files are not published yet, so `docker compose up` cannot download them. Until they
-> are, [build everything yourself](#build-everything-yourself).
-
 Needs Docker, 5 GB of disk for the indexes and 1 GB for the image. The first start downloads 1.5 GB.
 
 ```bash
