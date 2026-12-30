@@ -53,7 +53,7 @@ Each entry: what was chosen, what else was possible, why, and what would change 
 **Result** 0.253 to 0.288 on the 8,956 test queries, a gain of 0.035 (95% interval 0.031 to 0.039). The index also shrank from 786 MB to 147 MB.
 **Why stemming** it helped for all four sets of fields, by 0.014 to 0.022. "shoes" now matches "shoe".
 **Why such a low k1** a low k1 means repeating a word earns almost nothing. That suits titles, where a repeat is usually keyword stuffing. b = 1 then favours short, focused titles.
-**Trade-off** adding bullets and descriptions finds more in the top 100 (dev recall@100 of 0.520 against 0.507) but ranks the top 10 worse (0.284 against 0.297). When a re-ranker reorders the top 100, the longer index may be the better candidate source. Test this again in milestone 4.
+**Trade-off** adding bullets and descriptions finds more in the top 100 (dev recall@100 of 0.520 against 0.507) but ranks the top 10 worse (0.284 against 0.297). When a re-ranker reorders the top 100, the longer index may be the better candidate source. Tested again in decision 19.
 **Not tried** weighting each field separately (BM25F).
 
 ## 9. Drop stop words from queries
@@ -107,3 +107,44 @@ The 2,000 dev queries are a fixed, seeded sample of train. The re-ranker in mile
 ## 17. Keep both BM25 and vector search
 
 **Why** neither wins outright. On the test split BM25 is better in the top 10, vector search finds more in the top 1000, and each finds about 10% of Exact products that the other misses in the top 100. Combining them is milestone 4.
+
+## 18. Fuse by score, with BM25 at 0.6 and vectors at 0.4
+
+**Chose** rescaling each system's scores to run from 0 to 1 and adding them with weights, on 2,000 dev queries (`benchmarks/tune_hybrid.py`).
+**Instead of** reciprocal rank fusion, the usual default. The best of 84 rank-fusion settings scored 0.011 lower (95% interval 0.008 to 0.015).
+**Why** ranks throw away how far apart the scores were. A product that BM25 scores far above the rest should count for more than a narrow first place.
+**Trade-off** score fusion depends on the two systems' score ranges, so a new encoder means tuning the weight again. Rank fusion would be the safer choice with no labelled data to tune on.
+
+## 19. Inside the hybrid, BM25 searches the longer index
+
+**Chose** the index that also has bullets and descriptions (k1 = 0.4, b = 1.0) as the partner for vector search. This settles the question left open in decision 8.
+**Why** alone it ranks worse than the short index (dev nDCG@10 of 0.281 against 0.296). Fused with vectors it ranks better, by 0.007 (0.001 to 0.012), and recall@100 is 0.575 against 0.562. The best system alone is not always the best partner.
+**Cost** 745 MB on disk instead of 147 MB, for a small gain.
+**In the ablation** the "BM25" row uses the short index, because that is BM25 at its best.
+
+## 20. Blend the re-ranker's score with the fused score
+
+**Chose** 0.6 re-ranker and 0.4 fusion.
+**Instead of** sorting the shortlist by the re-ranker alone, which is what most tutorials do. That scored 0.019 lower on dev (0.015 to 0.023), and got worse the more candidates it was given: 0.337 at 20, 0.328 at 50, 0.318 at 100.
+**Two possible reasons, and this data cannot separate them**
+- The re-ranker trained only on products that somebody had labelled, so it may be fooled by the odd ones that retrieval brings back.
+- It may be promoting good products that have no label, which count as wrong. At depth 50 the labelled share of its top 10 drops from 0.3364 to 0.2985, and nDCG over labelled results only is the same with or without blending (0.691).
+
+Labelling a sample of the unlabelled results by hand would settle it.
+
+## 21. Re-rank 50 products
+
+**Rule** the smallest depth whose loss against the best depth is within noise.
+**Result** 50. Going to 100 gains 0.0006 (-0.001 to 0.002) and doubles the slowest step.
+
+## 22. Re-ranker: a 6-layer MiniLM cross-encoder, trained for one pass on ESCI
+
+**Chose** `ms-marco-MiniLM-L6-v2`, which already knows web search, and trained it on 379,588 labelled pairs from 18,888 train queries. The 2,000 dev queries were left out. No test query shares an id or text with the training queries.
+**Target** the model predicts the label's gain (1, 0.1, 0.01 or 0) with binary cross-entropy, because sorting by expected gain is what maximises nDCG.
+**Unlabelled products were not used as wrong answers**, because many of them are good matches.
+**Why this size** the 12-layer version scored 534 pairs per second on this CPU, against 920. Its quality was not tested.
+**Not done** learning rate, loss and seed were not tuned, and one seed was trained. Quality was still rising at the end (dev Task 1 nDCG of 0.859, 0.861 and 0.864 after a quarter, a half and the full pass), so more training or a larger model may help. The confidence intervals cover the choice of queries, not luck in training.
+
+## 23. Report nDCG over labelled results as well
+
+**Why** most of the top 10 has no label and counts as wrong. A system can gain by returning products that happen to be labelled. Condensed nDCG removes the unlabelled results first, so a gain on both measures is much harder to explain away.

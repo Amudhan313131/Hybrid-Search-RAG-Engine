@@ -13,6 +13,7 @@ from hybridsearch.evaluation.product_queries import (
     evaluate,
     evaluate_query,
     load_queries,
+    measure,
     rerank,
     worker_pool,
 )
@@ -84,6 +85,13 @@ def test_both_protocols_on_a_tiny_catalogue(raw_dir):
     assert result["retrieval_ndcg@10"] == pytest.approx(1 / ideal)
     assert result["recall@10"] == 1
     assert result["judged@10"] == 0.2
+
+
+def test_condensed_ndcg_skips_unlabelled_results():
+    query = Query(1, "", {5: "E", 6: "S"})
+    result = measure(query, np.zeros(2), [9, 5, 8, 6])
+    assert result["condensed_ndcg@10"] == 1
+    assert result["retrieval_ndcg@10"] < 1
 
 
 def test_parallel_evaluation_matches_one_process(raw_dir):

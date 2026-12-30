@@ -49,3 +49,24 @@ Choices and their reasons are in the [decision log](DECISIONS.md), mistakes in t
 | Vector search finds more when it looks deeper. | Test recall@1000 is 0.741 against 0.709. At 100 the two are level. |
 | The two find different products. | Of the Exact products, 40% are in both top 100s, 10% only in BM25's and 10% only in vector search's. |
 | Groups of 30 or more identical vectors break HNSW, ours and FAISS's. | See decision 15. |
+
+## Milestone 4: fusion and re-ranking (30 Dec 2026)
+
+| Finding | Evidence |
+|---|---|
+| **Every component earns its place.** | Test nDCG@10: BM25 0.288, vectors 0.260, fused 0.322, fused + re-ranker 0.349. Removing any one part costs at least 0.027, with every interval clear of zero. |
+| Fusion beats both of its parts. | It gains 0.034 [0.031, 0.038] over BM25 alone, and recall@100 rises by 0.076 [0.072, 0.081]. |
+| The gains are not just luck with labels. | Over labelled results only, the full system beats BM25 by 0.073 [0.069, 0.077]. |
+| Fusing by score beats fusing by rank. | By 0.011 [0.008, 0.015] on dev, best setting against best setting. |
+| The best BM25 index alone is not the best partner. | The longer index loses alone (0.281 against 0.296) and wins when fused (0.328 against 0.321). Dev. |
+| **The re-ranker alone should not decide the order.** | On dev at depth 100 it scores 0.318, below the 0.328 of no re-ranking at all. Blended with the fused score it reaches 0.357. See decision 20. |
+| Training on ESCI helps. | The full system scores 0.017 [0.015, 0.019] more on test than with the same model before training. |
+| Ordering labelled products (Task 1) is now 0.861 nDCG on test. | BM25 scores 0.829, vectors 0.840, the untrained re-ranker 0.838. With the published gains it is 0.843 [0.839, 0.846]. |
+| Two thirds of the final top 10 still has no label. | 33.3% is labelled, against 29.2% for BM25. |
+| Re-ranking is most of the waiting time. | 75 ms of the 110 ms median with bf16, 230 of 273 ms with fp32. One query at a time, 500 dev queries. |
+| Timings vary between runs. | fp32 re-ranking had a median of 189 ms in one run and 230 ms in another. |
+| Garbage collection doubled p99 latency. | 337 ms with it, 167 ms after `gc.freeze()`. See bug diary 6. |
+| "hdmi cable without ethernet" is better, not solved. | The first fused result has Ethernet. The top three after re-ranking do not mention it. That is one query, not a measurement. |
+
+**Unfair to two rows** depth and blending were tuned for the full system, then reused for "BM25 +
+re-ranker" and "vectors + re-ranker". Tuning those separately might narrow the gap a little.

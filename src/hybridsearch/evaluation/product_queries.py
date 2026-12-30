@@ -89,6 +89,10 @@ def measure(query: Query, label_scores: np.ndarray, retrieved: list[int]) -> dic
         "random_ndcg@10": random_ndcg(gains, 10),
         "random_ndcg_published_gains": random_ndcg(published),
         "retrieval_ndcg@10": ndcg(retrieved, gains, 10),
+        # The same, after removing results that have no label. The plain score punishes a
+        # system for finding products nobody labelled, and this one ignores them. The truth
+        # is somewhere between, so a gain that shows in both is safer to believe.
+        "condensed_ndcg@10": ndcg([doc for doc in retrieved if doc in gains], gains, 10),
         "recall@10": recall(retrieved, exact, 10),
         "recall@100": recall(retrieved, exact, 100),
         "recall@1000": recall(retrieved, exact, 1000),

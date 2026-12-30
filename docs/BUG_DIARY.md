@@ -29,3 +29,17 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** vectors are inserted in batches of 50,000. The first batch returned the entry point as a 64-bit integer, and the second needed it as 32-bit. The tests used 5,000 vectors, so no test ever reached a second batch.
 **Fix** convert it back to 32-bit. A new test shrinks the batch to 700, so it crosses several batch boundaries, and checks that the graph is identical.
 **Lesson** when code works in chunks, test with more than one chunk.
+
+## 5. Longer lists got a better score (milestone 4)
+
+**Symptom** while tuning fusion, nDCG over labelled results jumped from 0.596 to 0.675 when each system gave 1,000 results instead of 100. nDCG@10 hardly moved.
+**Cause** that metric drops unlabelled results and scores the first 10 left, so a longer list has more chances to fill its 10 places. Two fused lists of 1,000 hold up to 2,000 results, which gave fusion an unfair lead over either system alone.
+**Fix** every ranking is cut to 1,000 results before scoring. The 0.675 became 0.664. Settings were chosen by nDCG@10, which was not affected.
+**Lesson** compare systems at the same depth, and check what a new metric does when list lengths differ.
+
+## 6. One query in 65 took an extra quarter of a second (milestone 4)
+
+**Symptom** p99 for a whole search was 358 ms, but the p99s of its steps added up to only 227 ms.
+**Cause** the slowest queries each had one step about 245 ms too long, and it was not always the same step. Python's garbage collector was scanning everything loaded at startup, about 476,000 objects. Logging its runs showed 8 full scans in 520 queries, each 233 to 282 ms.
+**Fix** `gc.freeze()` after loading tells the collector to skip those objects. No scan over 20 ms was left, and p99 fell from 337 to 167 ms in a before-and-after run. The median did not change.
+**Lesson** look at the slowest requests one by one. The API in milestone 5 needs the same call at startup.
