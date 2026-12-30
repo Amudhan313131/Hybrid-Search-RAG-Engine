@@ -23,7 +23,7 @@ from hybridsearch.catalogue import build_catalogue
 from hybridsearch.encoder import EncoderConfig
 
 # Smaller parts are easier to move around, and an interrupted download repeats less.
-PART_BYTES = 450_000_000
+PART_BYTES = 400_000_000
 INPUTS = ("input_ids", "attention_mask", "token_type_ids")
 
 
@@ -76,7 +76,7 @@ def split(asset: Path) -> list[dict]:
     paths = [asset]
     if size > PART_BYTES:
         count = -(-size // PART_BYTES)  # rounded up
-        paths = [asset.with_name(f"{asset.name}.{i}") for i in range(1, count + 1)]
+        paths = [asset.with_name(f"{asset.name}.part{i}") for i in range(1, count + 1)]
         with asset.open("rb") as source:
             for path in paths:
                 path.write_bytes(source.read(PART_BYTES))

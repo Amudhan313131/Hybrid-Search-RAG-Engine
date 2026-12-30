@@ -185,14 +185,19 @@
       "path": "vectors.npy",
       "parts": [
         {
-          "asset": "vectors.npy.zst.1",
-          "bytes": 450000000,
-          "sha256": "2b2c9d1a67cabc2827a842b18b28c0e4b1c695d03de28629c8921e7d6aba2aeb"
+          "asset": "vectors.npy.zst.part1",
+          "bytes": 400000000,
+          "sha256": "636c8c97466b9138230f19635e21958a14cb55932226c1928116fb996b0e7f56"
         },
         {
-          "asset": "vectors.npy.zst.2",
-          "bytes": 409058113,
-          "sha256": "fa4b2326e683396f7b2a359806e40f7eee126315bb90b1484d70941a73e9a5c3"
+          "asset": "vectors.npy.zst.part2",
+          "bytes": 400000000,
+          "sha256": "69c0d39b7b1a2b675ef7b448ec1b2faa0dd444fe8ca3ccab7bcb5ff62bfaa3e3"
+        },
+        {
+          "asset": "vectors.npy.zst.part3",
+          "bytes": 59058113,
+          "sha256": "601c09c94cee6bef8bb6714e506b98548d472bc402ab6bb6670b9994e004550d"
         }
       ]
     }
