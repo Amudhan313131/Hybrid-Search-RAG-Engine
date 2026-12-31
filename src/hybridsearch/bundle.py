@@ -2,14 +2,16 @@
 
 Building them takes hours, and they are too large for git. They are attached to a GitHub
 release instead. bundle.json, which is in git, lists every file with its checksum, so a given
-version of the code always gets exactly the files it was measured with.
+version of the code always gets exactly the files it was measured with. filings.json does the same
+for the filings, which are a release of their own.
 
-scripts/make_bundle.py makes the files and writes bundle.json.
+scripts/make_bundle.py and scripts/make_filings_bundle.py make the files and write the lists.
 """
 
 import hashlib
 import json
 import shutil
+import tarfile
 import urllib.request
 from pathlib import Path
 
@@ -18,19 +20,23 @@ import pyarrow as pa
 
 RELEASES = "https://github.com/Amudhan313131/Hybrid-Search-RAG-Engine/releases/download"
 MANIFEST = Path(__file__).with_name("bundle.json")
+FILINGS_MANIFEST = Path(__file__).with_name("filings.json")
 VECTORS = "vectors.npy"  # shipped as float16 to halve the download
 
 
-def fetch(data_dir: Path, base_url: str | None = None, only: str = "") -> Path:
+def fetch(
+    data_dir: Path, base_url: str | None = None, only: str = "", manifest_file: Path | None = None
+) -> Path:
     """Download what is missing and return the folder. Safe to interrupt and run again.
 
-    `only` limits it to paths that start with this, such as "encoder/".
+    `only` limits it to paths that start with this, such as "encoder/". A .tar file becomes a
+    folder of that name.
     """
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = json.loads((manifest_file or MANIFEST).read_text())
     folder = data_dir / manifest["version"]
     base_url = base_url or f"{RELEASES}/{manifest['version']}"
     for file in manifest["files"]:
-        target = folder / file["path"]
+        target = folder / file["path"].removesuffix(".tar")
         if not file["path"].startswith(only):
             continue
         if target.exists():  # only ever put in place after its checksum passed
@@ -50,8 +56,20 @@ def fetch(data_dir: Path, base_url: str | None = None, only: str = "") -> Path:
         packed.unlink()
         if file["path"] == VECTORS:
             _to_float32(unpacked)
+        if file["path"].endswith(".tar"):
+            _extract(unpacked)
         unpacked.rename(target)
     return folder
+
+
+def _extract(path: Path) -> None:
+    """Replace a tar file by a folder with its contents."""
+    inside = path.with_name(path.name + ".inside")
+    shutil.rmtree(inside, ignore_errors=True)  # from an interrupted fetch
+    with tarfile.open(path) as tar:
+        tar.extractall(inside, filter="data")
+    path.unlink()
+    inside.rename(path)
 
 
 def _download(base_url: str, part: dict, folder: Path) -> Path:

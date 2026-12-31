@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import tarfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,6 +19,8 @@ from hybridsearch.catalogue import Catalogue, build_catalogue
 from hybridsearch.hnsw import HNSW
 from hybridsearch.hybrid import HybridConfig, HybridSearch
 from hybridsearch.product_search import IndexConfig, ProductSearch, build_product_index
+from hybridsearch.rag.answer import Answer, Citation
+from hybridsearch.rag.llm import LanguageModelError, Reply
 
 PRODUCTS = [
     ("P0", "red running shoes", "Nike", "Red"),
@@ -157,6 +160,49 @@ def test_api_refuses_requests_when_the_line_is_full(engine):
         assert running.result().status_code == waiting.result().status_code == 200
 
 
+class FakeAnswerer:
+    model_name = "fake"
+
+    def sources(self, question):
+        return []
+
+    def answer(self, question, sources):
+        if question == "broken":
+            raise LanguageModelError("overloaded")
+        if question == "unknown":
+            return Answer(None, "nothing found", [], 0, "", [], None)
+        cited = [Citation("3M_2018_10K", 59, "Purchases | (1,577)")]
+        return Answer("$1,577 million", None, cited, 0, "", [], Reply({}, 10, 1, 0.002, 0.5))
+
+
+def test_ask(engine):
+    app = create_app(lambda: engine, parallel=2, load_answerer=FakeAnswerer)
+    with TestClient(app) as client:
+        body = client.post("/ask", json={"question": " How much? "}).json()
+        took = body.pop("took_ms")
+        assert body == {
+            "question": "How much?",
+            "answer": "$1,577 million",
+            "reason": None,
+            "citations": [{"filing": "3M_2018_10K", "page": 60, "quote": "Purchases | (1,577)"}],
+            "model": "fake",
+            "cost_usd": 0.002,
+        }
+        assert set(took) == {"search", "answer", "total"}
+        unknown = client.post("/ask", json={"question": "unknown"}).json()
+        assert (unknown["answer"], unknown["reason"]) == (None, "nothing found")
+        assert client.post("/ask", json={"question": "broken"}).status_code == 502
+        for bad in ({}, {"question": "  "}, {"question": "x" * 1001}):
+            assert client.post("/ask", json=bad).status_code == 422
+
+
+def test_ask_without_a_language_model(engine):
+    with TestClient(create_app(lambda: engine, parallel=2)) as client:
+        refused = client.post("/ask", json={"question": "How much?"})
+        assert refused.status_code == 503 and "ANTHROPIC_API_KEY" in refused.text
+        assert client.get("/search?q=lamp").status_code == 200
+
+
 @pytest.fixture
 def release(tmp_path, monkeypatch):
     """A two-file release in a local folder."""
@@ -217,6 +263,24 @@ def test_an_interrupted_fetch_continues_with_the_missing_part(release, tmp_path)
     (release / "bm25.config.json.zst.1").unlink()  # already downloaded, so not needed again
     folder = bundle.fetch(tmp_path / "data", release.as_uri())
     assert (folder / "bm25/config.json").read_bytes() == b"{}"
+
+
+def test_a_tar_file_becomes_a_folder(tmp_path):
+    (tmp_path / "3M.npz").write_bytes(b"a segment")
+    with tarfile.open(tmp_path / "index.tar", "w") as tar:
+        tar.add(tmp_path / "3M.npz", "3M.npz")
+    packed = pa.compress((tmp_path / "index.tar").read_bytes(), codec="zstd", asbytes=True)
+    (tmp_path / "index.tar.zst").write_bytes(packed)
+    sha256 = hashlib.sha256(packed).hexdigest()
+    part = {"asset": "index.tar.zst", "bytes": len(packed), "sha256": sha256}
+    manifest = tmp_path / "filings.json"
+    files = [{"path": "index.tar", "parts": [part]}]
+    manifest.write_text(json.dumps({"version": "filings-v1", "files": files}))
+    for _ in range(2):  # the second time from disk, without the release
+        folder = bundle.fetch(tmp_path / "data", tmp_path.as_uri(), manifest_file=manifest)
+        assert (folder / "index/3M.npz").read_bytes() == b"a segment"
+        assert [p.name for p in folder.iterdir()] == ["index"]
+        (tmp_path / "index.tar.zst").unlink(missing_ok=True)
 
 
 def test_fetch_can_be_limited_to_one_folder(release, tmp_path):

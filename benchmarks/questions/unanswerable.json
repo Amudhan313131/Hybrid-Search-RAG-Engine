@@ -1,0 +1,182 @@
+[
+  {
+    "id": "company-0",
+    "kind": "company",
+    "question": "What was Tesla's capital expenditure in FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "company-1",
+    "kind": "company",
+    "question": "What is Nvidia's gross margin for FY2023?",
+    "split": "test"
+  },
+  {
+    "id": "company-2",
+    "kind": "company",
+    "question": "How many stores did Starbucks operate at the end of FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "company-3",
+    "kind": "company",
+    "question": "What was Target's inventory turnover ratio in FY2021?",
+    "split": "test"
+  },
+  {
+    "id": "company-4",
+    "kind": "company",
+    "question": "Did Disney's operating income increase between FY2021 and FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "company-5",
+    "kind": "company",
+    "question": "What was IBM's free cash flow in FY2020?",
+    "split": "test"
+  },
+  {
+    "id": "company-6",
+    "kind": "company",
+    "question": "What drove Cisco's revenue growth in FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "company-7",
+    "kind": "company",
+    "question": "What is Home Depot's FY2022 quick ratio?",
+    "split": "test"
+  },
+  {
+    "id": "company-8",
+    "kind": "company",
+    "question": "How much did Goldman Sachs set aside for credit losses in FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "company-9",
+    "kind": "company",
+    "question": "What was the effective tax rate of Delta Air Lines in FY2019?",
+    "split": "test"
+  },
+  {
+    "id": "period-0",
+    "kind": "period",
+    "question": "What was 3M's capital expenditure in FY2007?",
+    "split": "dev"
+  },
+  {
+    "id": "period-1",
+    "kind": "period",
+    "question": "What was Microsoft's net income in FY2005?",
+    "split": "test"
+  },
+  {
+    "id": "period-2",
+    "kind": "period",
+    "question": "What was Walmart's revenue in FY2027?",
+    "split": "dev"
+  },
+  {
+    "id": "period-3",
+    "kind": "period",
+    "question": "What was Boeing's operating margin in FY2008?",
+    "split": "test"
+  },
+  {
+    "id": "period-4",
+    "kind": "period",
+    "question": "How much did PepsiCo pay in dividends in FY2006?",
+    "split": "dev"
+  },
+  {
+    "id": "period-5",
+    "kind": "period",
+    "question": "What was Netflix's revenue in FY2026?",
+    "split": "test"
+  },
+  {
+    "id": "period-6",
+    "kind": "period",
+    "question": "What was Corning's effective tax rate in FY2007?",
+    "split": "dev"
+  },
+  {
+    "id": "period-7",
+    "kind": "period",
+    "question": "What was Amazon's inventory at the end of FY2004?",
+    "split": "test"
+  },
+  {
+    "id": "period-8",
+    "kind": "period",
+    "question": "What will Verizon's total debt be at the end of FY2028?",
+    "split": "dev"
+  },
+  {
+    "id": "period-9",
+    "kind": "period",
+    "question": "What was Nike's gross margin in FY2006?",
+    "split": "test"
+  },
+  {
+    "id": "not-0",
+    "kind": "not disclosed",
+    "question": "How many iPhones did Apple sell in FY2022, in units?",
+    "split": "dev"
+  },
+  {
+    "id": "not-1",
+    "kind": "not disclosed",
+    "question": "What was the gross margin of Nike's Air Jordan shoes in FY2021?",
+    "split": "test"
+  },
+  {
+    "id": "not-2",
+    "kind": "not disclosed",
+    "question": "How much did Netflix pay for the rights to its most expensive series in FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "not-3",
+    "kind": "not disclosed",
+    "question": "How many people used Adobe Photoshop at least once in FY2021?",
+    "split": "test"
+  },
+  {
+    "id": "not-4",
+    "kind": "not disclosed",
+    "question": "What was Best Buy's revenue from its stores in Chicago in FY2023?",
+    "split": "dev"
+  },
+  {
+    "id": "not-5",
+    "kind": "not disclosed",
+    "question": "How much profit did Coca-Cola make on each can of Coke Zero in FY2021?",
+    "split": "test"
+  },
+  {
+    "id": "not-6",
+    "kind": "not disclosed",
+    "question": "What was the average hourly wage of Costco's cashiers in Texas in FY2022?",
+    "split": "dev"
+  },
+  {
+    "id": "not-7",
+    "kind": "not disclosed",
+    "question": "Which AMD customer bought the most EPYC processors in FY2022, and how many?",
+    "split": "test"
+  },
+  {
+    "id": "not-8",
+    "kind": "not disclosed",
+    "question": "How much did Pfizer spend on television advertising for Eliquis in FY2021?",
+    "split": "dev"
+  },
+  {
+    "id": "not-9",
+    "kind": "not disclosed",
+    "question": "What share of General Mills' FY2022 revenue came from Cheerios alone?",
+    "split": "test"
+  }
+]

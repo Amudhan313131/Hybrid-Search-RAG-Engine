@@ -79,3 +79,24 @@ Question: "What is 3M's FY2018 capital expenditure?"
 | Filings searched | only `3M_2018_10K`, out of 358 |
 
 "Revenue growth from FY21 to FY22" picks the filing for 2022, because it also reports 2021.
+
+## 5. Checking a citation
+
+The page, as the index stores it:
+
+```
+In millions | 2018 | 2017
+Purchases of property, plant and equipment (PP&E) | (1,577) | (1,373)
+```
+
+The page and each quote are reduced to words and numbers. `(1,577)` becomes `1577`, and `PP&E`
+becomes `pp e`. Then the quote's words must be on the page, side by side:
+
+| Quote from the model | Reduced to | Kept? |
+|---|---|---|
+| `Purchases of property, plant and equipment (PP&E)  (1,577)` | purchases of property plant and equipment pp e 1577 | yes |
+| `equipment (PP&E) \| (1,373)` | equipment pp e 1373 | no, it skips the 2018 column |
+| `capital expenditure of $1,577 million` | capital expenditure of 1577 million | no, these words are not on the page |
+
+The second one matters most. Both the words and the number are on the page, but side by side they
+would say that 2018's figure was 1,373.

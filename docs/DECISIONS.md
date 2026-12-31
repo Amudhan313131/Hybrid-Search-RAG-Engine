@@ -276,3 +276,39 @@ Labelling a sample of the unlabelled results by hand would settle it.
 **Why** on the 100 dev questions, neither re-ranker changed recall@5 measurably: 0.015 [-0.034, 0.068] for the web-search model and -0.010 [-0.043, 0.019] for the one trained on FinQA. They add 236 ms and 87 ms.
 **The trap** on FinQA the trained one looked excellent, with a gain in MRR of 0.074 [0.055, 0.093]. It learned to match questions that share words with the page.
 **On the test questions** the web-search model gained 0.060 [0.000, 0.133]. The choice was made on dev and stays. It is worth another look when milestone 8 has better questions to search with.
+
+## 43. The model reads whole pages, the search still compares chunks
+
+**Why** a chunk of 128 tokens is good for finding a page and too small for answering. Only 35 of the 189 evidence texts have 90% of their words in a single chunk, and a split table needs its other half.
+**How many** the first 20 different pages. On the 100 dev questions, all evidence pages are among the first 5 pages for 41% of the questions, the first 10 for 55% and the first 20 for 68%. The cost grows with the number of pages, so 10 and 20 are both measured.
+**Limit** whatever the search misses, the model cannot answer. It should then say so.
+
+## 44. Citations are checked by code, not trusted
+
+**What** the model has to copy the words it relies on. Code looks for those words on the page it named, in the same order and without a gap. A citation that fails is dropped, and an answer with no citation left is not shown.
+**Why** a language model can invent a citation as easily as an answer. A second model could check it, but would make mistakes of its own and cost more.
+**What is ignored** case, spaces and punctuation, because table cells are separated in different ways. Digits have to match exactly. On FinanceBench's dev questions, 1,431 of 1,451 evidence lines of at least four words were found on their page by this check. The other 20 lost a character in the dataset, such as "revenuesproduct".
+**What it does not show** that the quote supports the answer. A real quote about the wrong year passes. That is measured separately, as faithfulness.
+
+## 45. Two separate grades: correct and faithful
+
+**Correct** compares the answer with the reference, without showing the sources. **Faithful** compares every statement with the cited pages, without showing the reference.
+**Why** they fail differently. An answer can be right by luck or from the model's memory, and an answer can follow a page perfectly that is about the wrong year. One grade would hide which of the two happened.
+**The judge is a language model**, so its labels are compared with a person's for 50 answers. The person does not see the judge's verdict first.
+
+## 46. Questions that the filings cannot answer
+
+**Why** FinanceBench only has questions with an answer. A system that always answers would look perfect there.
+**What** 30 questions written for this project: 10 about companies that are not in the collection, 10 about years it does not cover, and 10 about things companies do not publish. Half are for development and half for the test.
+**Weak point** they were written by the project itself, not by independent people, and 30 is few.
+
+## 47. Every reply is stored, and spending has a limit
+
+**Why** running a benchmark again should be free and give the same result. A language model can answer the same question differently each time, so without stored replies a comparison of two settings would include that noise.
+**The limit** counts everything ever paid for in the folder, not only the current run, and stops before the next request.
+
+## 48. The filing index is its own release
+
+**What** `filings-v1` has the index of 358 filings, the 8-bit encoder, and each filing's company and year: 417 MB. `search-v1` stays as it is.
+**Why** the products did not change, and a new release of everything would be another 1.5 GB to upload and download. The service only fetches the filings if it has a key for the language model.
+**Half precision** the published vectors have 16 bits per number instead of 32, which halves them. The order of a few pages changes: 127 of the 150 questions keep exactly the same first 20 pages. Recall@5, @10 and @20 are the same on dev and on test. Milestone 8 is measured with the published files.

@@ -1,0 +1,45 @@
+{
+  "version": "filings-v1",
+  "files": [
+    {
+      "path": "encoder/model.onnx",
+      "parts": [
+        {
+          "asset": "encoder.model.onnx.zst",
+          "bytes": 27062375,
+          "sha256": "04247ca3d9456c89d48f740a353f66fcc9e3a381afd2130209d15d8954ba70fd"
+        }
+      ]
+    },
+    {
+      "path": "encoder/tokenizer.json",
+      "parts": [
+        {
+          "asset": "encoder.tokenizer.json.zst",
+          "bytes": 224507,
+          "sha256": "6f02c61f3b528a8268a1823af499a24b477c28cdefaccffafd2d6378415fd6a0"
+        }
+      ]
+    },
+    {
+      "path": "filings.json",
+      "parts": [
+        {
+          "asset": "filings.json.zst",
+          "bytes": 2188,
+          "sha256": "8cc25569cfe404edc5e5b40d004860bbda2a4b0d3f207530bc6aa656ea15c38c"
+        }
+      ]
+    },
+    {
+      "path": "index.tar",
+      "parts": [
+        {
+          "asset": "index.tar.zst",
+          "bytes": 390205439,
+          "sha256": "a09b049bd408d8de9d555d0268c12e485cb15128f085c1e3b61cb95a342cf4ca"
+        }
+      ]
+    }
+  ]
+}
