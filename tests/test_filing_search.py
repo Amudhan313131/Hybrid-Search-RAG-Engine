@@ -61,3 +61,10 @@ def test_an_empty_index_finds_nothing(tmp_path):
 def test_a_scope_without_indexed_filings_finds_nothing(index):
     index.remove("MGM_2019_10K")
     assert FilingSearch(index, Scope(FILINGS)).search("MGM cash") == []
+
+
+def test_rewritten_words_can_keep_the_scope_of_the_question(index):
+    search = FilingSearch(index, Scope(FILINGS))
+    by_words, by_vector = search.candidates("cash", about="3M capital expenditure FY2019")
+    rows = {hit.doc_id for hit in [*by_words, *by_vector]}
+    assert {index.joined.chunks[row][0] for row in rows} == {"3M_2019_10K"}

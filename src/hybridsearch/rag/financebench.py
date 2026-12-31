@@ -47,8 +47,7 @@ def download(folder: Path, everything: bool = False) -> None:
     """
     pdfs = folder / ("all-pdfs" if everything else "pdfs")
     pdfs.mkdir(parents=True, exist_ok=True)
-    for name in (_QUESTIONS, _FILINGS):
-        _fetch(f"data/{name}", folder / name)
+    download_questions(folder)
     if everything:
         doc_ids = sorted(load_filings(folder))
     else:
@@ -56,6 +55,13 @@ def download(folder: Path, everything: bool = False) -> None:
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda d: _fetch(f"pdfs/{d}.pdf", pdfs / f"{d}.pdf"), doc_ids))
     print(f"{len(doc_ids)} filings in {pdfs}")
+
+
+def download_questions(folder: Path) -> None:
+    """Only the questions and the list of filings, without the PDFs."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in (_QUESTIONS, _FILINGS):
+        _fetch(f"data/{name}", folder / name)
 
 
 def _fetch(name: str, target: Path) -> None:
@@ -73,12 +79,12 @@ def load_filings(folder: Path) -> dict[str, Filing]:
     Empty if the dataset has not been downloaded."""
     if not (folder / _FILINGS).exists():
         return {}
-    rows = [json.loads(line) for line in (folder / _FILINGS).read_text().splitlines()]
+    rows = [json.loads(line) for line in (folder / _FILINGS).read_text("utf-8").splitlines()]
     return {row["doc_name"]: Filing(row["company"], int(row["doc_period"])) for row in rows}
 
 
 def load_questions(folder: Path) -> list[Question]:
-    rows = [json.loads(line) for line in (folder / _QUESTIONS).read_text().splitlines()]
+    rows = [json.loads(line) for line in (folder / _QUESTIONS).read_text("utf-8").splitlines()]
     return [
         Question(
             question_id=row["financebench_id"],

@@ -6,6 +6,7 @@ services:
     volumes:
       - search-data:/data
     environment:
+      ANTHROPIC_API_KEY: # taken from your shell or a .env file. Without it, only /search works
       HYBRIDSEARCH_BUNDLE_URL: # optional: download the indexes from here instead of GitHub
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]

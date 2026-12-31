@@ -87,6 +87,11 @@ class Joined:
         self.vectors = np.concatenate([s.vectors for s in segments])
         self.chunks = [(s.doc_id, number, c) for s in segments for number, c in enumerate(s.chunks)]
 
+    def page_text(self, doc_id: str, page: int) -> str:
+        """All chunks of a page. A table that was split has its column titles in every part."""
+        [segment] = [s for s in self.segments if s.doc_id == doc_id]
+        return "\n".join(chunk.text for chunk in segment.chunks if chunk.page == page)
+
     def rows_of(self, documents: Collection[str] | None) -> np.ndarray | None:
         """Which rows belong to these documents. None means no restriction."""
         if documents is None:
@@ -294,6 +299,6 @@ def _read(path: Path) -> Segment:
             details["pdf_hash"],
             details["settings_hash"],
             chunks,
-            saved["vectors"],
+            saved["vectors"].astype(np.float32),  # half precision in the published index
             postings,
         )

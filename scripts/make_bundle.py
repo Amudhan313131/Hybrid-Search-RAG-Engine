@@ -89,6 +89,22 @@ def split(asset: Path) -> list[dict]:
     return parts
 
 
+def compress_all(work: Path, release: Path, version: str, manifest: Path) -> None:
+    """Compress every file of a folder for upload, and list them with their checksums."""
+    files = []
+    for path in sorted(p for p in work.rglob("*") if p.is_file()):
+        name = path.relative_to(work).as_posix()
+        asset = release / (name.replace("/", ".") + ".zst")
+        with path.open("rb") as src, pa.CompressedOutputStream(str(asset), "zstd") as out:
+            shutil.copyfileobj(src, out, length=1 << 20)
+        parts = split(asset)
+        size = sum(part["bytes"] for part in parts)
+        files.append({"path": name, "parts": parts})
+        print(f"{name}: {path.stat().st_size / 1e6:,.1f} MB, compressed {size / 1e6:,.1f} MB")
+    manifest.write_text(json.dumps({"version": version, "files": files}, indent=2) + "\n")
+    print(f"total: {sum(p['bytes'] for f in files for p in f['parts']) / 1e6:,.0f} MB in {release}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", help="release tag, for example search-v1")
@@ -123,19 +139,7 @@ def main() -> None:
         work / "reranker",
         int8=True,
     )
-
-    files = []
-    for path in sorted(p for p in work.rglob("*") if p.is_file()):
-        name = path.relative_to(work).as_posix()
-        asset = release / (name.replace("/", ".") + ".zst")
-        with path.open("rb") as src, pa.CompressedOutputStream(str(asset), "zstd") as out:
-            shutil.copyfileobj(src, out, length=1 << 20)
-        parts = split(asset)
-        size = sum(part["bytes"] for part in parts)
-        files.append({"path": name, "parts": parts})
-        print(f"{name}: {path.stat().st_size / 1e6:,.1f} MB, compressed {size / 1e6:,.1f} MB")
-    MANIFEST.write_text(json.dumps({"version": args.version, "files": files}, indent=2) + "\n")
-    print(f"total: {sum(p['bytes'] for f in files for p in f['parts']) / 1e6:,.0f} MB in {release}")
+    compress_all(work, release, args.version, MANIFEST)
 
 
 if __name__ == "__main__":

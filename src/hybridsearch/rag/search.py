@@ -64,10 +64,13 @@ class FilingSearch:
         joined = self.index.joined  # an update swaps it, so this search is unaffected
         return joined.passages(self.fuse(*self.candidates(question))[:k])
 
-    def candidates(self, question: str) -> tuple[list[Hit], list[Hit]]:
-        """The best chunks by words and by meaning, as rows of the joined index."""
+    def candidates(self, question: str, about: str | None = None) -> tuple[list[Hit], list[Hit]]:
+        """The best chunks by words and by meaning, as rows of the joined index.
+
+        `about` is the text that says which company and year, if it is not the question itself.
+        """
         joined = self.index.joined
-        documents = self._scope.documents(question) if self._scope else None
+        documents = self._scope.documents(about or question) if self._scope else None
         allowed = joined.rows_of(documents)
         return (
             joined.bm25.search(filing_terms(question), _DEPTH, allowed),

@@ -71,8 +71,41 @@ def serve(args: argparse.Namespace) -> None:
     from hybridsearch.hybrid import HybridSearch
 
     folder = fetch(args.service_dir, args.bundle_url)
-    app = create_app(lambda: HybridSearch.load(folder, args.threads), args.parallel)
+    load_answerer = None
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        filings = _fetch_filings(args)
+        load_answerer = lambda: _open_answerer(filings, args.threads)  # noqa: E731
+    else:
+        print("ANTHROPIC_API_KEY is not set, so /ask is off")
+    app = create_app(
+        lambda: HybridSearch.load(folder, args.threads),
+        args.parallel,
+        load_answerer=load_answerer,
+    )
     uvicorn.run(app, host=args.host, port=args.port)
+
+
+def _fetch_filings(args: argparse.Namespace) -> Path:
+    from hybridsearch.bundle import FILINGS_MANIFEST, fetch
+
+    return fetch(args.service_dir, args.bundle_url, manifest_file=FILINGS_MANIFEST)
+
+
+def _open_answerer(folder: Path, threads: int):
+    from hybridsearch.rag.claude import ANSWER_MODEL, Claude
+    from hybridsearch.rag.service import open_answerer
+
+    return open_answerer(folder, threads, Claude(ANSWER_MODEL))
+
+
+def ask(args: argparse.Namespace) -> None:
+    """Asks the published index of 358 filings."""
+    answer = _open_answerer(_fetch_filings(args), os.cpu_count() or 1).ask(args.question)
+    print(answer.text or f"No answer: {answer.reason}")
+    for number, cited in enumerate(answer.citations, 1):
+        print(f'[{number}] {cited.doc_id} page {cited.page + 1}: "{cited.quote}"')
+    if answer.reply:
+        print(f"${answer.reply.cost_usd:.4f}")
 
 
 def _open_filings(args: argparse.Namespace):
@@ -130,7 +163,7 @@ def main() -> None:
     search_parser.add_argument("-k", type=int, default=10)
     search_parser.add_argument("--vector", action="store_true", help="use HNSW, not BM25")
     fetch_parser = commands.add_parser("fetch", help="download the prebuilt indexes and models")
-    serve_parser = commands.add_parser("serve", help="run the search API, fetching first")
+    serve_parser = commands.add_parser("serve", help="run the API, fetching first")
     filings_download_parser = commands.add_parser(
         "download-filings", help="fetch FinanceBench and its PDFs (160 MB)"
     )
@@ -147,9 +180,11 @@ def main() -> None:
     filing_parser = commands.add_parser("search-filings", help="find passages in the filings")
     filing_parser.add_argument("query")
     filing_parser.add_argument("-k", type=int, default=10)
+    ask_parser = commands.add_parser("ask", help="answer a question from the published filings")
+    ask_parser.add_argument("question")
     for filings_parser in (index_parser, filing_parser):
         filings_parser.add_argument("--filing-index-dir", type=Path, default=FILING_INDEX_DIR)
-    for service_parser in (fetch_parser, serve_parser, index_parser, filing_parser):
+    for service_parser in (fetch_parser, serve_parser, index_parser, filing_parser, ask_parser):
         service_parser.add_argument("--service-dir", type=Path, default=SERVICE_DIR)
         service_parser.add_argument(
             "--bundle-url",
@@ -179,6 +214,7 @@ def main() -> None:
         from hybridsearch.bundle import fetch
 
         print(fetch(args.service_dir, args.bundle_url))
+        print(_fetch_filings(args))
     elif args.command == "download-filings":
         from hybridsearch.rag import financebench, t2ragbench
 
@@ -190,6 +226,8 @@ def main() -> None:
         index_filings(args)
     elif args.command == "search-filings":
         search_filings(args)
+    elif args.command == "ask":
+        ask(args)
     elif args.command == "serve":
         serve(args)
     elif args.vector:
