@@ -18,6 +18,7 @@ from typing import Any
 
 from hybridsearch.rag.filing_index import Joined, title_of
 from hybridsearch.rag.llm import LanguageModel, Reply
+from hybridsearch.rag.rewrite import search_with
 from hybridsearch.rag.search import FilingSearch
 
 SYSTEM = """\
@@ -77,7 +78,7 @@ class Answer:
     text: str | None  # None means the system abstained
     reason: str | None  # why it abstained
     citations: list[Citation]
-    rejected: int  # citations dropped because their words are not on the page
+    rejected: list[dict[str, Any]]  # citations whose words are not on the page, as written
     working: str
     sources: list[Source]
     reply: Reply | None
@@ -93,18 +94,19 @@ class Answerer:
     def ask(self, question: str) -> Answer:
         return self.answer(question, self.sources(question))
 
-    def sources(self, question: str) -> list[Source]:
+    def sources(self, question: str, searches: Sequence[str] = ()) -> list[Source]:
+        """`searches` are other words to search with, from write_searches."""
         index = self._search.index
         if not index.segments:
             return []
         joined = index.joined
-        hits = self._search.fuse(*self._search.candidates(question))
+        hits = search_with(self._search, question, searches)
         return best_pages(joined, [hit.doc_id for hit in hits], self._pages)
 
     def answer(self, question: str, sources: list[Source]) -> Answer:
         """Separate from `sources`, because searching keeps a CPU core busy and this only waits."""
         if not sources:
-            return Answer(None, "nothing found", [], 0, "", [], None)
+            return Answer(None, "nothing found", [], [], "", [], None)
         reply = self._model.reply(SYSTEM, build_prompt(question, sources), SCHEMA)
         return read_reply(reply, sources)
 
@@ -127,14 +129,14 @@ def build_prompt(question: str, sources: Sequence[Source]) -> str:
 
 def read_reply(reply: Reply, sources: Sequence[Source]) -> Answer:
     data = reply.data
-    citations, rejected = [], 0
+    citations, rejected = [], []
     for cited in data["citations"]:
         number = cited["source"]
         source = sources[number - 1] if 1 <= number <= len(sources) else None
         if source and is_on_page(cited["quote"], source.text):
             citations.append(Citation(source.doc_id, source.page, cited["quote"]))
         else:
-            rejected += 1
+            rejected.append(cited)
     text, reason = data["answer"].strip() or None, None
     if not data["answerable"] or text is None:
         text, reason = None, "the model found no answer in the sources"

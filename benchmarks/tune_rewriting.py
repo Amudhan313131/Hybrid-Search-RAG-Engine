@@ -1,8 +1,7 @@
 """Does a language model find better search words than the question itself? Dev questions only.
 
 After milestone 7, 45 of the 100 dev questions had the right filing in the top 5 but the wrong
-page. "Gross margin" is never printed on an income statement, which says "net sales" and "cost of
-sales". A model knows that, and can write the words that are on the page.
+page. See src/hybridsearch/rag/rewrite.py for the idea.
 
     uv run python benchmarks/tune_rewriting.py
 """
@@ -13,32 +12,17 @@ import os
 from pathlib import Path
 
 import numpy as np
-from answers import PARALLEL, REPLIES, in_parallel, load_split
+from answers import PARALLEL, REPLIES, RETRIES, load_split
 from filings_common import RESULTS, pages_of, rows_of
 
 from hybridsearch.bundle import FILINGS_MANIFEST, fetch
+from hybridsearch.evaluation.batch import in_parallel
 from hybridsearch.evaluation.cached_model import CachedModel
 from hybridsearch.evaluation.pages import CUTOFFS, mean_with_ci, measure
 from hybridsearch.fusion import fuse_ranks
 from hybridsearch.rag.claude import ANSWER_MODEL, PRICES, Claude
+from hybridsearch.rag.rewrite import search_with, write_searches
 from hybridsearch.rag.service import open_search
-
-SYSTEM = """\
-You help a search engine find the pages of company filings (10-K, 10-Q, 8-K, earnings releases) \
-that hold what is needed to answer a question. The engine compares words and meaning with short \
-passages, and already knows which company and year to search.
-
-Write one to three searches, each for a different page that is needed. Use the words that are \
-printed there: the title of the statement, note or section, and the names of the line items. For \
-a ratio, name the line items it is calculated from, not the ratio. Leave out the company, the \
-year and any instructions about the format of the answer.\
-"""
-SCHEMA = {
-    "type": "object",
-    "properties": {"searches": {"type": "array", "items": {"type": "string"}}},
-    "required": ["searches"],
-    "additionalProperties": False,
-}
 
 
 def main() -> None:
@@ -53,17 +37,13 @@ def main() -> None:
     questions, _ = load_split("dev")
     folder = fetch(args.service_dir, args.bundle_url, manifest_file=FILINGS_MANIFEST)
     search = open_search(folder, PARALLEL)
-    model = CachedModel(Claude(args.model, args.effort), REPLIES, args.budget)
-    replies = in_parallel(lambda q: model.reply(SYSTEM, q.text, SCHEMA), questions)
+    model = CachedModel(Claude(args.model, args.effort, RETRIES), REPLIES, args.budget)
+    replies = in_parallel(lambda q: write_searches(model, q.text), questions)
 
     scores: dict[str, list[dict[str, float]]] = {"question": [], "searches": [], "both": []}
     for question, reply in zip(questions, replies, strict=True):
-        original = search.fuse(*search.candidates(question.text))
-        rewritten = [
-            search.fuse(*search.candidates(words, about=question.text))
-            for words in reply.data["searches"]
-        ]
-        joined = fuse_ranks(rewritten, [1.0] * len(rewritten)) if rewritten else original
+        original = search_with(search, question.text, [])
+        joined = search_with(search, question.text, reply.data["searches"])
         for name, hits in [
             ("question", original),
             ("searches", joined),

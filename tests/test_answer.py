@@ -72,7 +72,7 @@ def test_an_answer_with_a_verified_citation(search):
     assert answer.text == "$1,577 million" and answer.reason is None
     [citation] = answer.citations  # the repeated one is listed once
     assert citation.doc_id == "3M_2018_10K" and citation.page == answer.sources[0].page
-    assert answer.rejected == 1  # there is no source 9
+    assert answer.rejected == [{"source": 9, "quote": "Cash"}]  # there is no source 9
     assert answer.reply.cost_usd == 0.001
 
 
@@ -81,7 +81,7 @@ def test_an_answer_without_a_verified_citation_is_not_shown(search, citations):
     answer = Answerer(search, FakeModel(citations=citations)).ask("capital spending")
     assert answer.text is None and answer.citations == []
     assert answer.reason == "no citation could be verified"
-    assert answer.rejected == len(citations)
+    assert len(answer.rejected) == len(citations)
 
 
 @pytest.mark.parametrize("reply", [{"answerable": False}, {"answer": "  "}])
@@ -114,3 +114,18 @@ def test_prompt_numbers_sources_and_counts_pages_from_one():
         '<source number="2" filing="3M 2018 10K" page="1">\nb\n</source>\n\n'
         "Question: Why?"
     )
+
+
+def test_searches_replace_the_words_of_the_question(search):
+    answerer = Answerer(search, FakeModel(), pages=1)
+    first, second = ("Demand grew in most areas of the world.", "Capital spending of 1577")
+    assert answerer.sources(first)[0].page == 0
+    assert answerer.sources(first, [second])[0].page == 1
+
+
+def test_the_question_still_says_which_filing_to_search(search):
+    asked = []
+    candidates = search.candidates
+    search.candidates = lambda q, about=None: asked.append((q, about)) or candidates(q, about)
+    Answerer(search, FakeModel()).sources("Gross margin of 3M in 2018?", ["net sales"])
+    assert asked == [("net sales", "Gross margin of 3M in 2018?")]

@@ -320,3 +320,13 @@ Labelling a sample of the unlabelled results by hand would settle it.
 **Weak point** both are from the same company and may share blind spots. That is one reason to compare the judge with hand labels (decision 45).
 **Where it runs** on the author's computer, so the key never leaves it. The key is in a `.env` file, which git ignores, and has a spending limit.
 **Changing it** `rag/llm.py` is all that the rest of the code knows about a model. Another provider needs one class with one method.
+
+## 50. Compare two settings question by question
+
+**Why** both settings answer the same 100 questions, so `benchmarks/compare_answers.py` takes the difference per question and then its interval, redrawing whole documents. Two separate intervals can overlap although one setting is reliably better, because each also contains how much the questions differ in difficulty.
+**Also reported** how many questions only one of the two got right, and the score where both had all the evidence. A loss there means that more pages distracted the model.
+
+## 51. Rewritten searches can be switched on, and are not the default yet
+
+**What** `answers.py --rewrite` lets the model write one to three searches in the words a filing uses, and merges their results by rank. The company and year still come from the question.
+**Not the default** because finding more pages is only half of it. Whether the answers improve has to be measured with the same questions first.

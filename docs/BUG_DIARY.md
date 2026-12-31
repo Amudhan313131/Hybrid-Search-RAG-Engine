@@ -85,3 +85,11 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** one of the 1,147 test questions is an empty string in the dataset. BM25 found nothing, and the code asked for the first result.
 **Fix** that question is left out, and a search without results now counts as wrong instead of crashing.
 **Lesson** check a new dataset for empty fields before a long run.
+
+## 13. A failed request counted as a correct refusal (milestone 8)
+
+**Symptom** the first real run reported 15 of 15 questions refused correctly among those the filings cannot answer. In the same run, the output listed several of those questions as failed with HTTP 429, too many requests.
+**Cause** a failed request was turned into an answer without text, and the score counted every answer without text as a refusal. The benchmark sent eight long prompts at once and went over the account's limit of 500,000 input tokens per minute.
+**Fix** a failure is no longer an answer. If any request fails, nothing is graded or written (`evaluation/batch.py`). The benchmark also waits as long as the server asks, up to 50 times, so running out of the limit slows it down instead of failing.
+**Also found** the time of a reply included failed attempts and the waiting between them. Now only the request that succeeded is timed. Times stored before this fix are too long by an unknown amount and must not be reported.
+**Lesson** "no answer" and "no reply" have to be different things in the code. The person running it noticed because the score was perfect while errors were on the screen.
