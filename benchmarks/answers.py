@@ -30,8 +30,13 @@ from hybridsearch.evaluation.judge import is_correct, is_faithful
 from hybridsearch.evaluation.pages import mean_with_ci
 from hybridsearch.onnx_models import OnnxPassageEncoder
 from hybridsearch.rag.answer import SYSTEM, Answer, Answerer, build_prompt
-from hybridsearch.rag.claude import PRICES, Claude
-from hybridsearch.rag.financebench import Question, download, load_filings, load_questions
+from hybridsearch.rag.claude import ANSWER_MODEL, PRICES, Claude
+from hybridsearch.rag.financebench import (
+    Question,
+    download_questions,
+    load_filings,
+    load_questions,
+)
 from hybridsearch.rag.llm import LanguageModelError
 from hybridsearch.rag.service import open_search
 
@@ -52,7 +57,7 @@ class NoModel:
 
 
 def load_split(split: str) -> tuple[list[Question], list[dict[str, str]]]:
-    download(FILINGS)
+    download_questions(FILINGS)
     filings = load_filings(FILINGS)
     answerable = [q for q in load_questions(FILINGS) if split_of(q, filings) == split]
     unanswerable = [q for q in json.loads(UNANSWERABLE.read_text()) if q["split"] == split]
@@ -143,7 +148,7 @@ def summarise(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("split", choices=["dev", "test"])
-    parser.add_argument("--model", choices=PRICES, required=True)
+    parser.add_argument("--model", choices=PRICES, default=ANSWER_MODEL)
     parser.add_argument("--effort", default="medium")
     parser.add_argument("--pages", type=int, default=20)
     parser.add_argument("--judge", choices=PRICES, default="claude-sonnet-5-6")
@@ -204,6 +209,7 @@ def main() -> None:
             "reason": a.reason,
             "working": a.working,
             "citations": [asdict(c) for c in a.citations],
+            "sources": [f"{s.doc_id} page {s.page + 1}" for s in a.sources],
             **row,
         }
         for q, a, row in zip(questions, answers, rows, strict=False)
@@ -211,7 +217,9 @@ def main() -> None:
         {**q, "answer": a.text, "reason": a.reason, "working": a.working}
         for q, a in zip(no_answer, answers[len(questions) :], strict=True)
     ]
-    (ANSWERS / f"{name}.json").write_text(json.dumps(details, indent=2, ensure_ascii=False))
+    (ANSWERS / f"{name}.json").write_text(
+        json.dumps(details, indent=2, ensure_ascii=False), "utf-8"
+    )
     print(json.dumps({k: v for k, v in summary.items() if k != "rows"}, indent=2))
 
 

@@ -29,7 +29,7 @@ def main() -> None:
     args = parser.parse_args()
     sheet = args.answers.with_suffix(".labels.csv")
     # The unanswerable questions have no reference, and an answer that was not given has no text.
-    answers = [a for a in json.loads(args.answers.read_text()) if a.get("answered")]
+    answers = [a for a in json.loads(args.answers.read_text("utf-8")) if a.get("answered")]
 
     if args.action == "sheet":
         if sheet.exists():

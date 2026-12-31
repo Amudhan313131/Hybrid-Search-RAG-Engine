@@ -312,3 +312,11 @@ Labelling a sample of the unlabelled results by hand would settle it.
 **What** `filings-v1` has the index of 358 filings, the 8-bit encoder, and each filing's company and year: 417 MB. `search-v1` stays as it is.
 **Why** the products did not change, and a new release of everything would be another 1.5 GB to upload and download. The service only fetches the filings if it has a key for the language model.
 **Half precision** the published vectors have 16 bits per number instead of 32, which halves them. The order of a few pages changes: 127 of the 150 questions keep exactly the same first 20 pages. Recall@5, @10 and @20 are the same on dev and on test. Milestone 8 is measured with the published files.
+
+## 49. Claude Haiku 5.5 answers, Claude Sonnet 5.6 judges
+
+**Why Haiku** the budget is about US$10 for everything. One pass over the 115 development questions with 20 pages each is estimated at $0.39 with Haiku 5.5, $7.77 with Sonnet 5.6 and $15.54 with Opus 5.6. Several settings have to be compared, so only the first fits.
+**Why a different judge** a model tends to be kind to its own answers. Grading reads far less text than answering, so a stronger model is affordable there.
+**Weak point** both are from the same company and may share blind spots. That is one reason to compare the judge with hand labels (decision 45).
+**Where it runs** on the author's computer, so the key never leaves it. The key is in a `.env` file, which git ignores, and has a spending limit.
+**Changing it** `rag/llm.py` is all that the rest of the code knows about a model. Another provider needs one class with one method.

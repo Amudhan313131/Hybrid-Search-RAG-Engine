@@ -15,7 +15,7 @@ PRICES = {
     "claude-sonnet-5-6": (2.00, 10.00),
     "claude-opus-5-6": (4.00, 20.00),
 }
-ANSWER_MODEL = "claude-opus-5-6"
+ANSWER_MODEL = "claude-haiku-5-5"  # decision 49
 _MAX_TOKENS = 16_000  # thinking and answer together
 
 

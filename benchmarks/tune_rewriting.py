@@ -4,7 +4,7 @@ After milestone 7, 45 of the 100 dev questions had the right filing in the top 5
 page. "Gross margin" is never printed on an income statement, which says "net sales" and "cost of
 sales". A model knows that, and can write the words that are on the page.
 
-    uv run python benchmarks/tune_rewriting.py --model claude-haiku-5-5
+    uv run python benchmarks/tune_rewriting.py
 """
 
 import argparse
@@ -20,7 +20,7 @@ from hybridsearch.bundle import FILINGS_MANIFEST, fetch
 from hybridsearch.evaluation.cached_model import CachedModel
 from hybridsearch.evaluation.pages import CUTOFFS, mean_with_ci, measure
 from hybridsearch.fusion import fuse_ranks
-from hybridsearch.rag.claude import PRICES, Claude
+from hybridsearch.rag.claude import ANSWER_MODEL, PRICES, Claude
 from hybridsearch.rag.service import open_search
 
 SYSTEM = """\
@@ -43,7 +43,7 @@ SCHEMA = {
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--model", choices=PRICES, required=True)
+    parser.add_argument("--model", choices=PRICES, default=ANSWER_MODEL)
     parser.add_argument("--effort", default="low")
     parser.add_argument("--budget", type=float, default=5, help="dollars, over all runs")
     parser.add_argument("--service-dir", type=Path, default=Path("artifacts/service"))
