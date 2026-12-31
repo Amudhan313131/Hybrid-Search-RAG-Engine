@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
+from hybridsearch.rag.search import Filing
+
 # Pinning the commit pins every file.
 _COMMIT = "cc39aeb4afdf33909ee1412188bf89035950c2eb"
 _BASE_URL = f"https://raw.githubusercontent.com/patronus-ai/financebench/{_COMMIT}"
@@ -48,8 +50,7 @@ def download(folder: Path, everything: bool = False) -> None:
     for name in (_QUESTIONS, _FILINGS):
         _fetch(f"data/{name}", folder / name)
     if everything:
-        rows = (folder / _FILINGS).read_text().splitlines()
-        doc_ids = sorted({json.loads(row)["doc_name"] for row in rows})
+        doc_ids = sorted(load_filings(folder))
     else:
         doc_ids = sorted({question.doc_id for question in load_questions(folder)})
     with ThreadPoolExecutor(8) as pool:
@@ -65,6 +66,15 @@ def _fetch(name: str, target: Path) -> None:
     with urllib.request.urlopen(url, timeout=60) as response:
         partial.write_bytes(response.read())
     partial.rename(target)
+
+
+def load_filings(folder: Path) -> dict[str, Filing]:
+    """Whose filing it is and which year it covers, for every filing on the dataset's list.
+    Empty if the dataset has not been downloaded."""
+    if not (folder / _FILINGS).exists():
+        return {}
+    rows = [json.loads(line) for line in (folder / _FILINGS).read_text().splitlines()]
+    return {row["doc_name"]: Filing(row["company"], int(row["doc_period"])) for row in rows}
 
 
 def load_questions(folder: Path) -> list[Question]:

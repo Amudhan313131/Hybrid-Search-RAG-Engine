@@ -95,9 +95,15 @@ def index_filings(args: argparse.Namespace) -> None:
 
 
 def search_filings(args: argparse.Namespace) -> None:
+    from hybridsearch.rag.financebench import load_filings
+    from hybridsearch.rag.search import FilingSearch, Scope
+
+    # Company and year are only known for FinanceBench's filings, so other PDFs are all searched.
+    known = load_filings(FILINGS_DIR)
     index = _open_filings(args)
-    search = index.search_vectors if args.vector else index.search_bm25
-    for rank, passage in enumerate(search(args.query, args.k), 1):
+    scope = Scope(known) if all(s.doc_id in known for s in index.segments) else None
+    search = FilingSearch(index, scope)
+    for rank, passage in enumerate(search.search(args.query, args.k), 1):
         start = " / ".join(passage.text.splitlines())[:100]
         print(f"{rank:2}  {passage.score:7.3f}  {passage.doc_id} page {passage.page + 1}: {start}")
 
@@ -137,7 +143,6 @@ def main() -> None:
     filing_parser = commands.add_parser("search-filings", help="find passages in the filings")
     filing_parser.add_argument("query")
     filing_parser.add_argument("-k", type=int, default=10)
-    filing_parser.add_argument("--vector", action="store_true", help="use vectors, not BM25")
     for filings_parser in (index_parser, filing_parser):
         filings_parser.add_argument("--filing-index-dir", type=Path, default=FILING_INDEX_DIR)
     for service_parser in (fetch_parser, serve_parser, index_parser, filing_parser):

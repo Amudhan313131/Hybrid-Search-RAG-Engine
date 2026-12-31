@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from filings_common import FINQA, MAX_PAIR_TOKENS, FilingSearch
+from filings_common import FINQA, MAX_PAIR_TOKENS, finqa_search
 from train_reranker import learning_rate_factor
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -40,8 +40,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="use only this many questions, to try it out")
     args = parser.parse_args()
 
-    search = FilingSearch(FINQA / "pdfs")
-    joined = search.joined
+    search = finqa_search()
+    joined = search.index.joined
     chunks_of: dict[str, list[int]] = {}
     for row, (doc_id, _, _) in enumerate(joined.chunks):
         chunks_of.setdefault(doc_id, []).append(row)
@@ -51,7 +51,7 @@ def main() -> None:
     questions = [questions[i] for i in rng.permutation(len(questions))[: args.limit]]
     groups = []  # one per question: its text, right chunks, wrong chunks
     for question in questions:
-        ranked = [hit.doc_id for hit in search.fused(question.text)]
+        ranked = [hit.doc_id for hit in search.fuse(*search.candidates(question.text))]
         position = {row: i for i, row in enumerate(ranked)}
         right = sorted(
             chunks_of[question.doc_id], key=lambda row: position.get(row, len(joined.chunks))

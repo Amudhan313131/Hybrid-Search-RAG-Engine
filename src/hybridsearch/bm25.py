@@ -46,9 +46,16 @@ class BM25:
             scores[docs] += self.idf(len(docs)) * tfs / (tfs + self._length_norm[docs])
         return scores
 
-    def search(self, query_tokens: list[str], k: int = 10) -> list[Hit]:
-        """Return the k best matches; equal scores are ordered by doc id."""
-        return top_k(self.scores(query_tokens), k)
+    def search(
+        self, query_tokens: list[str], k: int = 10, allowed: np.ndarray | None = None
+    ) -> list[Hit]:
+        """Return the k best matches; equal scores are ordered by doc id.
+
+        `allowed` has one True or False per document, and only True ones are returned. Scores
+        do not depend on it: rare words are still judged over the whole index.
+        """
+        scores = self.scores(query_tokens)
+        return top_k(scores if allowed is None else scores * allowed, k)
 
 
 def top_k(scores: np.ndarray, k: int) -> list[Hit]:

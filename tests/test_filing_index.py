@@ -10,7 +10,7 @@ pytest.importorskip("pypdfium2")
 from hybridsearch.bm25 import BM25  # noqa: E402
 from hybridsearch.inverted_index import build_index  # noqa: E402
 from hybridsearch.rag.filing_index import FilingConfig, FilingIndex, title_of  # noqa: E402
-from hybridsearch.tokenize import tokenize  # noqa: E402
+from hybridsearch.rag.terms import filing_terms  # noqa: E402
 
 WORDS = "cash debt revenue income tax equity lease goodwill dividend margin".split()
 QUERIES = ["cash", "net income tax", "lease lease debt", "goodwill margin 3M", "nothing here"]
@@ -92,9 +92,9 @@ def test_scores_equal_one_big_index(tmp_path, pdfs):
     index = open_index(tmp_path / "index")
     index.sync(pdfs)
     texts = [f"{title_of(s.doc_id)}\n{c.text}" for s in index.segments for c in s.chunks]
-    big = BM25(build_index((str(i), tokenize(t, stem=True)) for i, t in enumerate(texts)))
+    big = BM25(build_index((str(i), filing_terms(t)) for i, t in enumerate(texts)), 0.6, 1.0)
     for query in QUERIES:
-        expected = big.search(tokenize(query, stem=True), 1000)
+        expected = big.search(filing_terms(query), 1000)
         found = index.search_bm25(query, 1000)
         assert [p.score for p in found] == [h.score for h in expected]
         assert [f"{title_of(p.doc_id)}\n{p.text}" for p in found] == [
@@ -130,6 +130,16 @@ def test_new_settings_rebuild_the_segment(tmp_path, pdfs):
     assert open_index(tmp_path / "index", chunk_tokens=30).add(pdf) == "added"
     assert open_index(tmp_path / "index", chunk_tokens=30).add(pdf) == "unchanged"
     assert open_index(tmp_path / "index", chunk_tokens=20).add(pdf) == "updated"
+
+
+def test_vectors_are_kept_only_if_the_text_was_encoded_the_same_way(tmp_path, pdfs):
+    pdf = write_pdf(pdfs / "A.pdf", [lines("cash and debt.")])
+    encoded = []
+    for config in (FilingConfig(30), FilingConfig(20), FilingConfig(20, with_title=False)):
+        encoder = FakeEncoder()
+        assert FilingIndex(tmp_path / "index", encoder, config).add(pdf) != "unchanged"
+        encoded.append(encoder.encoded)
+    assert encoded == [["A\ncash and debt."], [], ["cash and debt."]]
 
 
 def test_a_failed_update_keeps_the_old_document(tmp_path, pdfs, monkeypatch):
@@ -180,7 +190,7 @@ def test_passages_name_their_document_and_page(tmp_path, pdfs):
 
 
 def test_worked_example_in_docs(tmp_path, pdfs):
-    index = open_index(tmp_path / "index")
+    index = FilingIndex(tmp_path / "index", FakeEncoder(), FilingConfig(30, k1=1.2, b=0.75))
     for name, text in [("acme", "cash cash debt"), ("bolt", "cash tax"), ("core", "debt")]:
         index.add(write_pdf(pdfs / f"{name}.pdf", [lines(text)]))
     before = {p.doc_id: p.score for p in index.search_bm25("cash")}

@@ -19,7 +19,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple, Protocol
@@ -31,11 +31,11 @@ from hybridsearch.bm25 import BM25, Hit
 from hybridsearch.inverted_index import InvertedIndex, build_index, merge
 from hybridsearch.rag.chunk import Chunk, chunk_page
 from hybridsearch.rag.parse import read_pages
-from hybridsearch.tokenize import tokenize
+from hybridsearch.rag.terms import filing_terms, spell_out_periods
 
 # Stored with every segment. Raise it when parsing, chunking or tokenizing changes,
 # so that old segments are rebuilt.
-_FORMAT = 1
+_FORMAT = 2
 _SAFE_NAME = re.compile(r"[\w-][\w.-]*")  # it becomes a file name
 _POSTINGS = ("offsets", "doc_ids", "tfs", "doc_lens")
 
@@ -51,15 +51,18 @@ class PassageEncoder(Protocol):
 
 @dataclass(frozen=True)
 class FilingConfig:
-    chunk_tokens: int = 256
+    """Defaults chosen on FinQA: benchmarks/tune_filing_search.py."""
+
+    chunk_tokens: int = 128
     with_title: bool = True  # search every chunk together with its document's name
-    k1: float = 1.2
-    b: float = 0.75
+    k1: float = 0.6
+    b: float = 1.0
 
 
 @dataclass(frozen=True)
 class Segment:
     doc_id: str
+    encoding: str  # how a chunk becomes a vector: which encoder, and with the title or not
     pdf_hash: str
     settings_hash: str  # of everything else that decides what the segment contains
     chunks: list[Chunk]
@@ -84,10 +87,22 @@ class Joined:
         self.vectors = np.concatenate([s.vectors for s in segments])
         self.chunks = [(s.doc_id, number, c) for s in segments for number, c in enumerate(s.chunks)]
 
-    def nearest(self, vector: np.ndarray, k: int) -> list[Hit]:
+    def rows_of(self, documents: Collection[str] | None) -> np.ndarray | None:
+        """Which rows belong to these documents. None means no restriction."""
+        if documents is None:
+            return None
+        sizes = [len(s.chunks) for s in self.segments]
+        return np.repeat([s.doc_id in documents for s in self.segments], sizes)
+
+    def nearest(self, vector: np.ndarray, k: int, allowed: np.ndarray | None = None) -> list[Hit]:
         """Exact search. Equal scores are ordered by row, as in BM25."""
         scores = self.vectors @ vector
+        if allowed is not None:
+            scores[~allowed] = -np.inf
+            k = min(k, int(allowed.sum()))
         k = min(k, len(scores))
+        if k == 0:
+            return []
         candidates = np.flatnonzero(scores >= np.partition(scores, -k)[-k])
         order = np.lexsort((candidates, -scores[candidates]))[:k]
         return [Hit(int(row), float(scores[row])) for row in candidates[order]]
@@ -131,7 +146,8 @@ class FilingIndex:
         old = next((s for s in self._segments if s.doc_id == doc_id), None)
         with pdf.open("rb") as file:
             pdf_hash = hashlib.file_digest(file, "sha256").hexdigest()
-        if old and (old.pdf_hash, old.settings_hash) == (pdf_hash, self._settings_hash()):
+        now = (self._encoding(), pdf_hash, self._settings_hash())
+        if old and (old.encoding, old.pdf_hash, old.settings_hash) == now:
             return "unchanged"
         segment = self._build(pdf, pdf_hash, old)
         _write(self._path(doc_id), segment)
@@ -174,13 +190,16 @@ class FilingIndex:
         if not self._segments:
             return []
         joined = self.joined  # an update swaps it, so this search is unaffected
-        return joined.passages(joined.bm25.search(tokenize(query, stem=True), k))
+        return joined.passages(joined.bm25.search(filing_terms(query), k))
 
     def search_vectors(self, query: str, k: int = 10) -> list[Passage]:
         if not self._segments:
             return []
         joined = self.joined
-        return joined.passages(joined.nearest(self._encoder.encode_query(query), k))
+        return joined.passages(joined.nearest(self.encode_query(query), k))
+
+    def encode_query(self, query: str) -> np.ndarray:
+        return self._encoder.encode_query(spell_out_periods(query))
 
     def _build(self, pdf: Path, pdf_hash: str, old: Segment | None) -> Segment:
         try:
@@ -200,29 +219,31 @@ class FilingIndex:
         texts = [title + chunk.text for chunk in chunks]
         return Segment(
             pdf.stem,
+            self._encoding(),
             pdf_hash,
             self._settings_hash(),
             chunks,
             self._encode(texts, title, old),
-            build_index((str(i), tokenize(text, stem=True)) for i, text in enumerate(texts)),
+            build_index((str(i), filing_terms(text)) for i, text in enumerate(texts)),
         )
 
     def _encode(self, texts: list[str], title: str, old: Segment | None) -> np.ndarray:
         """Encoding is the slow step, so keep the vectors of chunks that did not change."""
         known: dict[str, np.ndarray] = {}
-        if old and old.settings_hash == self._settings_hash():
+        if old and old.encoding == self._encoding():
             texts_before = (title + chunk.text for chunk in old.chunks)
             known = dict(zip(texts_before, old.vectors, strict=True))
         new = [text for text in dict.fromkeys(texts) if text not in known]
         known.update(zip(new, self._encoder.encode_passages(new), strict=True))
         return np.array([known[text] for text in texts], dtype=np.float32)
 
+    def _encoding(self) -> str:
+        return f"{self._encoder.name}{' with title' if self.config.with_title else ''}"
+
     def _settings_hash(self) -> str:
         settings = {
             "format": _FORMAT,
-            "encoder": self._encoder.name,
             "chunk_tokens": self.config.chunk_tokens,
-            "with_title": self.config.with_title,
         }
         return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -238,6 +259,7 @@ def _write(path: Path, segment: Segment) -> None:
     """Write to the side and rename, so a crash leaves either the old file or the new one."""
     details = {
         "doc_id": segment.doc_id,
+        "encoding": segment.encoding,
         "pdf_hash": segment.pdf_hash,
         "settings_hash": segment.settings_hash,
         "pages": [chunk.page for chunk in segment.chunks],
@@ -268,6 +290,7 @@ def _read(path: Path) -> Segment:
         )
         return Segment(
             details["doc_id"],
+            details["encoding"],
             details["pdf_hash"],
             details["settings_hash"],
             chunks,

@@ -13,7 +13,8 @@ import numpy as np
 from filings_common import (
     FINQA,
     RESULTS,
-    FilingSearch,
+    Reranker,
+    finqa_search,
     pages_of,
     rows_of,
 )
@@ -29,13 +30,13 @@ TOLERANCE = 0.005
 
 def main() -> None:
     questions = load_questions(FINQA, "dev")
-    search = FilingSearch(FINQA / "pdfs")
-    fused = [search.fused(q.text) for q in questions]
+    search = finqa_search()
+    joined = search.index.joined
+    fused = [search.fuse(*search.candidates(q.text)) for q in questions]
 
     def score(rankings) -> list[dict]:
         return [
-            measure(pages_of(search.joined, rows), q)
-            for rows, q in zip(rankings, questions, strict=True)
+            measure(pages_of(joined, rows), q) for rows, q in zip(rankings, questions, strict=True)
         ]
 
     def means(measured) -> dict[str, float]:
@@ -44,8 +45,9 @@ def main() -> None:
     without = score([rows_of(hits) for hits in fused])
     result = {"questions": len(questions), "no_reranker": means(without), "models": {}}
     for model in ("reranker-base", "reranker"):
+        reranker = Reranker(model, joined)
         scores = [
-            search.rerank_scores(model, q.text, hits[: max(DEPTHS)])
+            reranker.scores(q.text, hits[: max(DEPTHS)])
             for q, hits in zip(questions, fused, strict=True)
         ]
         grid = {

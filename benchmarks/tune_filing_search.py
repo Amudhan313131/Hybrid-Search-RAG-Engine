@@ -10,11 +10,8 @@ import json
 
 import numpy as np
 from filings_common import (
-    DEPTH,
-    ENCODER,
     FINQA,
     RESULTS,
-    make_encoder,
     open_index,
     pages_of,
     rows_of,
@@ -24,8 +21,9 @@ from hybridsearch.bm25 import BM25
 from hybridsearch.evaluation.pages import mean_with_ci, measure
 from hybridsearch.fusion import fuse_ranks, fuse_scores
 from hybridsearch.rag.t2ragbench import load_questions
-from hybridsearch.tokenize import tokenize
+from hybridsearch.rag.terms import filing_terms
 
+DEPTH = 200
 VARIANTS = ((64, True), (128, True), (256, True), (512, True), (128, False), (256, False))
 K1 = (0.2, 0.4, 0.6, 0.9, 1.2, 1.6, 2.0)
 B = (0.25, 0.5, 0.75, 1.0)
@@ -35,9 +33,7 @@ VECTOR_WEIGHTS = tuple(round(0.1 * i, 1) for i in range(1, 10))
 
 def main() -> None:
     questions = load_questions(FINQA, "dev")
-    encoder = make_encoder(ENCODER)
-    vectors = [encoder.encode_query(q.text) for q in questions]
-    words = [tokenize(q.text, stem=True) for q in questions]
+    words = [filing_terms(q.text) for q in questions]
 
     def score(joined, rankings) -> dict:
         measured = [
@@ -51,9 +47,10 @@ def main() -> None:
         bm25 = BM25(index, k1, b)
         return [bm25.search(w, DEPTH) for w in words]
 
-    variants = {}
+    variants, vectors = {}, None
     for chunk_tokens, with_title in VARIANTS:
-        joined = open_index(FINQA / "pdfs", encoder, chunk_tokens, with_title).joined
+        index = open_index(FINQA / "pdfs", chunk_tokens, with_title)
+        joined, vectors = index.joined, vectors or [index.encode_query(q.text) for q in questions]
         by_words = bm25_hits(joined.bm25.index, 1.2, 0.75)
         by_vector = [joined.nearest(v, DEPTH) for v in vectors]
         fused = [fuse_scores(pair, (0.5, 0.5)) for pair in zip(by_words, by_vector, strict=True)]

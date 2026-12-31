@@ -1,15 +1,15 @@
 """How often does the search find the right page of the right filing?
 
-Runs the settings chosen on FinQA's dev questions, unchanged, on questions that were not used
-to choose anything:
+    financebench-test  50 questions about 15 companies, over all 358 readable filings
+    financebench-dev   100 questions about the 17 companies used in tune_filing_scope.py
+    finqa-test         1,146 questions over 2,789 single pages, with no filter by filing
 
-    financebench       150 questions over all 358 readable filings (the headline)
-    financebench-84    the same questions over only the 84 filings they are about
-    finqa-test         1,146 questions over 2,789 single pages
+The first is the headline, because nothing was chosen from those questions. They were part of
+the first run (results/filing_retrieval_first_run.json), which is why this version exists.
 
-For each: every search on its own, fused, and with both re-rankers. On financebench-84 it also
-varies how the filings are cut up. Those rows only show whether the choice made on FinQA
-carries over. Nothing is chosen from them. Writes benchmarks/results/filing_retrieval.json.
+Also removes one part of the search at a time, and cuts the filings up differently. Cutting is
+compared on the 84 filings that the questions are about, because it needs an index per setting.
+Writes benchmarks/results/filing_retrieval.json.
 """
 
 import argparse
@@ -21,113 +21,140 @@ from filings_common import (
     FILINGS,
     FINQA,
     RESULTS,
-    FilingSearch,
+    Reranker,
+    open_index,
     pages_of,
     rows_of,
+    split_of,
 )
 
 from hybridsearch.evaluation.pages import mean_with_ci, measure
 from hybridsearch.fusion import rerank_top
 from hybridsearch.rag import financebench, t2ragbench
+from hybridsearch.rag.search import FilingSearch, Scope
 
-CUTS = ((64, True), (128, True), (256, True), (512, True), (128, False))
-BEST = "fused + trained re-ranker"
+CUTS = ((128, True), (256, True), (512, True), (128, False))
+SHIPPED = "fused"
+RERANKERS = {"web-search": "reranker-base", "trained": "reranker"}
 OUTPUT = RESULTS / "filing_retrieval.json"
 
 
-def evaluate(search: FilingSearch, questions: list, rerank: bool) -> dict:
-    rankings: dict[str, list] = {}
-    seconds: dict[str, list[float]] = {}
+class Run:
+    """Ranked pages for every question and system."""
 
-    def timed(name, action, *args):
+    def __init__(self, questions: list):
+        self.questions = questions
+        self.pages: dict[str, list] = {}
+        self.seconds: dict[str, list[float]] = {}
+
+    def timed(self, name, action, *args):
         start = time.perf_counter()
         result = action(*args)
-        seconds.setdefault(name, []).append(time.perf_counter() - start)
+        self.seconds.setdefault(name, []).append(time.perf_counter() - start)
         return result
 
-    chosen = {}
-    if rerank:
-        tuning = json.loads((RESULTS / "filing_reranker_tuning.json").read_text())
-        chosen = {name: model["chosen"] for name, model in tuning["models"].items()}
-    search.fused(questions[0].text)  # warm up
-    for question in questions:
-        by_words = timed("bm25", search.bm25, question.text)
-        by_vector = timed("vectors", search.vectors, question.text)
-        fused = search.fuse(by_words, by_vector)
-        found = {
-            "BM25": rows_of(by_words),
-            "vectors": rows_of(by_vector),
-            "fused": rows_of(fused),
+    def systems(self, chosen=lambda question: True) -> dict:
+        picked = [i for i, q in enumerate(self.questions) if chosen(q)]
+        questions = [self.questions[i] for i in picked]
+        measured = {
+            name: [measure(ranked[i], self.questions[i]) for i in picked]
+            for name, ranked in self.pages.items()
         }
-        for model, settings in chosen.items():
-            depth, weight = settings["depth"], settings["weight"]
-            scores = timed(model, search.rerank_scores, model, question.text, fused[:depth])
-            label = "trained" if model == "reranker" else "web-search"
+        result = {"questions": len(questions), "systems": {}}
+        for name, per_question in measured.items():
+            against = measured.get(SHIPPED, per_question)
+            result["systems"][name] = {
+                metric: mean_with_ci([m[metric] for m in per_question], questions)
+                for metric in per_question[0]
+            } | {
+                # Finding the filing is a different problem from finding the page inside it.
+                "right_filing_first": float(
+                    np.mean([self._right_filing_first(name, i) for i in picked])
+                ),
+                "recall@5_minus_shipped": mean_with_ci(
+                    [
+                        m["recall@5"] - s["recall@5"]
+                        for m, s in zip(per_question, against, strict=True)
+                    ],
+                    questions,
+                ),
+            }
+        return result
+
+    def _right_filing_first(self, name: str, i: int) -> bool:
+        first = self.pages[name][i][:1]  # empty if nothing was found
+        return [doc_id for doc_id, _ in first] == [self.questions[i].doc_id]
+
+
+def search_everything(index, questions, scope=None) -> Run:
+    tuning = json.loads((RESULTS / "filing_scope_tuning.json").read_text())["rerankers"]
+    search, joined = FilingSearch(index, scope), index.joined
+    rerankers = {label: Reranker(model, joined) for label, model in RERANKERS.items()}
+    run = Run(questions)
+    search.search(questions[0].text)  # warm up
+    for question in questions:
+        by_words, by_vector = run.timed("search", search.candidates, question.text)
+        fused = search.fuse(by_words, by_vector)
+        found = {"BM25": rows_of(by_words), "vectors": rows_of(by_vector), "fused": rows_of(fused)}
+        for label, reranker in rerankers.items():
+            depth, weight = tuning[RERANKERS[label]]["chosen"].values()
+            scores = run.timed(f"{label} re-ranker", reranker.scores, question.text, fused[:depth])
             found[f"fused + {label} re-ranker"] = rerank_top(fused, scores, depth, weight)
         for name, rows in found.items():
-            rankings.setdefault(name, []).append(pages_of(search.joined, rows))
+            run.pages.setdefault(name, []).append(pages_of(joined, rows))
+    return run
 
-    measured = {
-        name: [measure(pages, q) for pages, q in zip(ranked, questions, strict=True)]
-        for name, ranked in rankings.items()
-    }
-    best = measured[BEST if rerank else "fused"]
-    systems = {}
-    for name, per_question in measured.items():
-        systems[name] = {
-            metric: mean_with_ci([m[metric] for m in per_question], questions)
-            for metric in per_question[0]
-        }
-        systems[name]["best_system_gain_in_recall@5"] = mean_with_ci(
-            [b["recall@5"] - m["recall@5"] for b, m in zip(best, per_question, strict=True)],
-            questions,
+
+def add_variant(run: Run, name: str, index, scope) -> None:
+    search = FilingSearch(index, scope)
+    run.pages[name] = [
+        pages_of(index.joined, rows_of(search.fuse(*search.candidates(q.text))))
+        for q in run.questions
+    ]
+
+
+def financebench_results() -> dict:
+    filings, questions = financebench.load_filings(FILINGS), financebench.load_questions(FILINGS)
+    index = open_index(FILINGS / "all-pdfs")
+    run = search_everything(index, questions, Scope(filings))
+    add_variant(run, "fused, any year", index, Scope(filings, use_year=False))
+    add_variant(run, "fused, any filing", index, None)
+
+    cuts = Run(questions)
+    for size, titled in CUTS:
+        name = f"{size} tokens{'' if titled else ', no title'}"
+        add_variant(cuts, name, open_index(FILINGS / "pdfs", size, titled), Scope(filings))
+    cuts.pages = {SHIPPED: cuts.pages.pop("128 tokens"), **cuts.pages}
+
+    result = {"filings": len(index.segments), "chunks": len(index.joined.chunks)}
+    result["median_ms"] = {n: 1000 * float(np.median(t)) for n, t in run.seconds.items()}
+    for split in ("test", "dev"):
+        result[split] = run.systems(lambda q, split=split: split_of(q, filings) == split)
+        result[f"{split}, cutting, on 84 filings"] = cuts.systems(
+            lambda q, split=split: split_of(q, filings) == split
         )
-        # Finding the filing is a different problem from finding the page inside it.
-        systems[name]["right_filing_first"] = float(
-            np.mean(
-                [
-                    bool(r) and r[0][0] == q.doc_id
-                    for r, q in zip(rankings[name], questions, strict=True)
-                ]
-            )
-        )
-    return {
-        "questions": len(questions),
-        "filings": len(search.index.segments),
-        "chunks": len(search.joined.chunks),
-        "systems": systems,
-        "median_ms": {name: 1000 * float(np.median(times)) for name, times in seconds.items()},
-        "recall@5_per_question": {
-            q.question_id: m["recall@5"] for q, m in zip(questions, best, strict=True)
-        },
+    result["recall@5_per_question"] = {
+        q.question_id: measure(pages, q)["recall@5"]
+        for q, pages in zip(questions, run.pages[SHIPPED], strict=True)
     }
+    return result
+
+
+def finqa_results() -> dict:
+    index = open_index(FINQA / "pdfs")
+    run = search_everything(index, t2ragbench.load_questions(FINQA, "test"))
+    return {"pages": len(index.segments), "chunks": len(index.joined.chunks)} | run.systems()
 
 
 def main() -> None:
+    runs = {"financebench": financebench_results, "finqa-test": finqa_results}
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--only", choices=("financebench", "financebench-84", "finqa-test"))
+    parser.add_argument("--only", choices=runs)
     args = parser.parse_args()
-    runs = {
-        "financebench": (FILINGS / "all-pdfs", financebench.load_questions(FILINGS)),
-        "financebench-84": (FILINGS / "pdfs", financebench.load_questions(FILINGS)),
-        "finqa-test": (FINQA / "pdfs", t2ragbench.load_questions(FINQA, "test")),
-    }
     result = json.loads(OUTPUT.read_text()) if OUTPUT.exists() else {}
-    for name, (pdfs, questions) in runs.items():
-        if args.only not in (None, name):
-            continue
-        result[name] = evaluate(FilingSearch(pdfs), questions, rerank=True)
-        if name == "financebench-84":
-            result["cutting on financebench-84"] = {
-                f"{size} tokens{'' if titled else ', no title'}": evaluate(
-                    FilingSearch(pdfs, size, titled), questions, rerank=False
-                )["systems"]
-                for size, titled in CUTS
-            }
+    for name in [args.only] if args.only else runs:
+        result[name] = runs[name]()
         OUTPUT.write_text(json.dumps(result, indent=2) + "\n")
-        for system, scores in result[name]["systems"].items():
-            shown = {m: [round(x, 3) for x in scores[m]] for m in ("recall@5", "recall@10", "mrr")}
-            print(f"{name:16} {system:32} {shown}", flush=True)
 
 
 if __name__ == "__main__":
