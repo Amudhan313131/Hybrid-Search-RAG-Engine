@@ -42,7 +42,8 @@ def main() -> None:
         print(sheet)
         return
 
-    with sheet.open(newline="", encoding="utf-8-sig") as file:
+    # Excel may save in another encoding. Only the ids and labels are read, which are plain ASCII.
+    with sheet.open(newline="", encoding="utf-8-sig", errors="replace") as file:
         labels = {
             row["id"]: (row[COLUMNS[-1]] or "").strip().lower() for row in csv.DictReader(file)
         }
@@ -50,7 +51,11 @@ def main() -> None:
         raise SystemExit(f"these need y or n: {', '.join(wrong)}")
     judged = {a["id"]: a["correct"] for a in answers}
     pairs = [(judged[i], label == "y") for i, label in labels.items()]
-    result = agreement(*zip(*pairs, strict=True)) | {"answers": args.answers.stem}
+    result = agreement(*zip(*pairs, strict=True)) | {
+        "correct_by_judge": sum(judge for judge, _ in pairs) / len(pairs),
+        "correct_by_person": sum(person for _, person in pairs) / len(pairs),
+        "answers": args.answers.stem,
+    }
     (RESULTS / "judge_check.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
 

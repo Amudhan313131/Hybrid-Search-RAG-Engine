@@ -349,3 +349,9 @@ Labelling a sample of the unlabelled results by hand would settle it.
 
 **Why** the wrong dev answers were read together with the judge's reasons, so labels for them would no longer be independent. The labels also check the judge on the same answers that the reported number comes from.
 **Limit** the labels are made after the test run and change no setting.
+
+## 55. The question is searched as written, with 20 pages
+
+**Result** with the new prompt, plain search has 77 correct and 10 wrong dev answers, a score of 0.57. Rewritten searches have 80 correct and 12 wrong, a score of 0.56. By the rule fixed in decision 53, plain search is used.
+**How close it is** one point in 100 questions is chance. With equal scores, plain search is still the better choice, because it needs one request less and about a second less.
+**Kept** rewriting stays in the code as an option of the benchmark. It finds more pages, 0.87 against 0.68 of the questions have all their evidence, so a model that uses them better could change the result.

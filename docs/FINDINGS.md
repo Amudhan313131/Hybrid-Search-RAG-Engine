@@ -159,3 +159,15 @@ were compared on these questions, so none of this is a headline number. The judg
 | **Some "wrong" answers agree with the filing.** | Checked on the page for five questions. One reference says Pfizer is spinning off Upjohn in 2023, which the filing says was completed in November 2020. |
 | The citation check catches single digits. | One quote had an operating profit of 11,164. The page says 11,162, and the quote was rejected. |
 | All 15 questions without an answer were refused, in every run. | 5 each on companies, periods and things that are not disclosed. |
+
+**With the second prompt** (decision 52), 20 pages. The score is correct answers minus two times the
+wrong ones, per question (decision 53).
+
+| Setting | Correct | Wrong | No answer | Score | Score with the first prompt |
+|---|---|---|---|---|---|
+| **Question as written (chosen)** | 77 | 10 | 13 | 0.57 | 0.55 |
+| Rewritten searches | 80 | 12 | 8 | 0.56 | 0.45 |
+
+The two rules helped rewriting most: 5 fewer wrong answers and 1 more correct one. Both prompts were
+judged on the questions the rules came from, so this is optimistic. All 15 questions without an answer
+were refused again.
