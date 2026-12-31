@@ -21,13 +21,18 @@ MANIFEST = Path(__file__).with_name("bundle.json")
 VECTORS = "vectors.npy"  # shipped as float16 to halve the download
 
 
-def fetch(data_dir: Path, base_url: str | None = None) -> Path:
-    """Download what is missing and return the folder. Safe to interrupt and run again."""
+def fetch(data_dir: Path, base_url: str | None = None, only: str = "") -> Path:
+    """Download what is missing and return the folder. Safe to interrupt and run again.
+
+    `only` limits it to paths that start with this, such as "encoder/".
+    """
     manifest = json.loads(MANIFEST.read_text())
     folder = data_dir / manifest["version"]
     base_url = base_url or f"{RELEASES}/{manifest['version']}"
     for file in manifest["files"]:
         target = folder / file["path"]
+        if not file["path"].startswith(only):
+            continue
         if target.exists():  # only ever put in place after its checksum passed
             continue
         target.parent.mkdir(parents=True, exist_ok=True)

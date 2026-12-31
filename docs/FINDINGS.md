@@ -88,3 +88,25 @@ Load tests ran against the Docker container on the same 4-core machine, 500 requ
 | Memory use is modest. | 1.3 GB for the container. The indexes are read from disk, and the operating system caches up to 3.1 GB of them. |
 | HNSW was not thread-safe. | See bug diary 7. |
 | A fresh clone runs with one command. | `docker compose up` downloaded all 21 files from the GitHub release, checked them and was ready in 43 s on a fast data-centre connection. The image was already built. |
+
+## Milestone 6: reading and indexing filings (31 Dec 2026)
+
+84 filings, 12,013 pages, 48,074 chunks of up to 256 tokens. From `benchmarks/filings_coverage.py`
+and `benchmarks/filings_updates.py`.
+
+| Finding | Evidence |
+|---|---|
+| **Every evidence page can be traced to chunks.** | All 168 pages that FinanceBench cites have chunks. For all 168, the cited page is also the best match in its filing for the dataset's own copy of the text, so page numbers line up. |
+| Almost nothing is lost. | 166 of 168 pages have every letter and digit of the dataset's copy. The other two miss a few letters, such as "ff" in "differentiated", that PDFium does not return. |
+| No number is known to be missing. | 165 pages match exactly. In the other three the dataset's copy has lost its spaces, for example "31,2015" for "31, 2015". |
+| **Changing filings one by one equals a full rebuild.** | 4 filings deleted and added back, 4 replaced by half and then restored. All 150 questions gave the same top 100 with exactly the same scores, for BM25 and for vectors. |
+| It also holds halfway. | With 4 filings gone and 4 cut in half, BM25 equals one large index built by Part 1's code on all 150 questions. |
+| Changes are cheap. | Deleting takes under 1 ms and adding a filing 12 to 25 s, nearly all of it encoding. The full build took 21 minutes. |
+| Updates reuse what did not change. | Cutting a filing in half took 1 to 3 s, because no chunk had to be encoded again. |
+| Searching one segment per filing is slower than one index would need to be. | BM25 has a p50 of 22 ms and a p99 of 52 ms. |
+| **Evidence is often spread over several chunks.** | Only 64 of the 189 evidence texts have at least 90% of their words in one chunk. The median is 59%. Many are whole financial statements. This matters for chunk size in milestone 7. |
+| Some pages cannot be read. | 65 pages gave no text. 40 are scanned exhibits, such as a benefits plan in Walmart's report, 2 only have a logo and 23 are blank. None is an evidence page. |
+
+**Not measured** whether numbers are in the right column. Tables on five evidence pages were compared
+with the printed page by eye. Every row matched, except that AMD's stacked column titles came out as
+separate lines.

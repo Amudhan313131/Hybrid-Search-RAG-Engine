@@ -3,8 +3,9 @@
 Product search with BM25, HNSW and a learned re-ranker, followed by cited question answering over
 financial filings. The indexes are written from scratch.
 
-**Status: milestone 5 of 10.** Product search is finished: BM25 and vector search are fused, a trained
-re-ranker reorders the top 50, and an API serves the result. Question answering over filings is next.
+**Status: milestone 6 of 10.** Product search is finished: BM25 and vector search are fused, a trained
+re-ranker reorders the top 50, and an API serves the result. For the filings, PDFs are parsed,
+chunked and searchable. Measuring that search is next, then cited answers.
 
 **Headline:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
 unseen test queries. The files the service runs score 0.348.
@@ -126,8 +127,32 @@ ef_construction = 200), 2,000 dev queries. Reproduce with `uv run python benchma
 Single process, Intel Xeon at 2.10 GHz. Query times cover 500 dev queries, scoring and top 10 only,
 with no server.
 
+## Filings: from PDF to searchable chunks
+
+```bash
+uv sync --extra filings
+uv run hybridsearch download-filings
+uv run hybridsearch index-filings
+uv run hybridsearch search-filings "3M 2018 purchases of property, plant and equipment"
+```
+
+The first run downloads 84 company filings (12,013 pages) and takes about 20 minutes to index them on
+4 cores. After that, `index-filings` only touches PDFs that were added, changed or removed.
+
+- **Tables keep their structure.** A row is stored as `Net income | $5,363 | $4,869`, and a table that
+  is split repeats its column titles in every part.
+- **Every chunk belongs to one page**, so it can be cited. All 168 pages that
+  [FinanceBench](https://github.com/patronus-ai/financebench) uses as evidence can be traced to chunks.
+- **Updates are exact.** After deleting, replacing and re-adding filings, all 150 questions return the
+  same top 100 with the same scores as an index built from scratch.
+
+How it works: [from a PDF table to an updated index, by hand](docs/filings-trace.md).
+
 ## Known limits
 
+- Scanned pages are not read. In 84 filings that is 40 pages, all of them exhibits.
+- When a table's column titles are stacked over several lines, they can be listed above the table
+  instead of over their columns.
 - Only a third of the top 10 has a label, so true quality is not known.
 - US English products only.
 - The service was not tested on ARM, or on older CPUs without VNNI instructions, where 8-bit models
@@ -172,5 +197,6 @@ with `uv run pytest`.
 - [nDCG by hand](docs/ndcg-trace.md)
 - [HNSW by hand](docs/hnsw-trace.md)
 - [Fusion and re-ranking by hand](docs/fusion-trace.md)
+- [From a PDF table to an updated index, by hand](docs/filings-trace.md)
 
 Data: [Shopping Queries Dataset](https://github.com/amazon-science/esci-data) (Apache-2.0).

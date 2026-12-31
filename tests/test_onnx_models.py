@@ -9,8 +9,10 @@ from tokenizers import Tokenizer, models, pre_tokenizers, processors
 
 from hybridsearch.onnx_models import (
     MAX_PAIR_TOKENS,
+    MAX_PASSAGE_TOKENS,
     MAX_QUERY_TOKENS,
     QUERY_PREFIX,
+    OnnxPassageEncoder,
     OnnxReranker,
 )
 
@@ -72,3 +74,10 @@ def test_settings_match_the_ones_used_in_training():
     assert int(re.search(r"max_tokens: int = (\d+)", encoder)[1]) == MAX_QUERY_TOKENS
     reranker = (source / "reranker.py").read_text()
     assert int(re.search(r"^MAX_TOKENS = (\d+)", reranker, re.M)[1]) == MAX_PAIR_TOKENS
+
+
+def test_passages_are_encoded_alone_and_counted_without_special_tokens(model_dir):
+    encoder = OnnxPassageEncoder(model_dir, threads=2)
+    lengths = encoder.encode_passages(["red", "red shoes lamp", "red " * 600])
+    np.testing.assert_array_equal(lengths, [3, 5, MAX_PASSAGE_TOKENS])  # [CLS] ... [SEP]
+    assert encoder.count_tokens("red " * 600) == 600

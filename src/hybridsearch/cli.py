@@ -21,6 +21,8 @@ INDEX_DIR = Path("artifacts/bm25")
 VECTOR_DIR = Path("artifacts/vectors")
 HNSW_DIR = Path("artifacts/hnsw")
 SERVICE_DIR = Path("artifacts/service")
+FILINGS_DIR = Path("data/filings")
+FILING_INDEX_DIR = Path("artifacts/filings")
 
 
 def search(index_dir: Path, query: str, k: int) -> None:
@@ -72,6 +74,34 @@ def serve(args: argparse.Namespace) -> None:
     uvicorn.run(app, host=args.host, port=args.port)
 
 
+def _open_filings(args: argparse.Namespace):
+    from hybridsearch.bundle import fetch
+    from hybridsearch.onnx_models import OnnxPassageEncoder
+    from hybridsearch.rag.filing_index import FilingIndex
+
+    models = fetch(args.service_dir, args.bundle_url, only="encoder/")
+    encoder = OnnxPassageEncoder(models / "encoder", os.cpu_count() or 1)
+    return FilingIndex(args.filing_index_dir, encoder)
+
+
+def index_filings(args: argparse.Namespace) -> None:
+    def report(doc_id: str, action: str) -> None:
+        print(f"{time.perf_counter() - start:7.1f} s  {action:9}  {doc_id}", flush=True)
+
+    index = _open_filings(args)
+    start = time.perf_counter()
+    index.sync(args.pdf_dir, report)
+    print(f"{sum(len(s.chunks) for s in index.segments):,} chunks of {len(index.segments)} filings")
+
+
+def search_filings(args: argparse.Namespace) -> None:
+    index = _open_filings(args)
+    search = index.search_vectors if args.vector else index.search_bm25
+    for rank, passage in enumerate(search(args.query, args.k), 1):
+        start = " / ".join(passage.text.splitlines())[:100]
+        print(f"{rank:2}  {passage.score:7.3f}  {passage.doc_id} page {passage.page + 1}: {start}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="hybridsearch")
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
@@ -94,7 +124,18 @@ def main() -> None:
     search_parser.add_argument("--vector", action="store_true", help="use HNSW, not BM25")
     fetch_parser = commands.add_parser("fetch", help="download the prebuilt indexes and models")
     serve_parser = commands.add_parser("serve", help="run the search API, fetching first")
-    for service_parser in (fetch_parser, serve_parser):
+    commands.add_parser("download-filings", help="fetch FinanceBench and its PDFs (160 MB)")
+    index_parser = commands.add_parser(
+        "index-filings", help="make the filing index match a folder of PDFs"
+    )
+    index_parser.add_argument("--pdf-dir", type=Path, default=FILINGS_DIR / "pdfs")
+    filing_parser = commands.add_parser("search-filings", help="find passages in the filings")
+    filing_parser.add_argument("query")
+    filing_parser.add_argument("-k", type=int, default=10)
+    filing_parser.add_argument("--vector", action="store_true", help="use vectors, not BM25")
+    for filings_parser in (index_parser, filing_parser):
+        filings_parser.add_argument("--filing-index-dir", type=Path, default=FILING_INDEX_DIR)
+    for service_parser in (fetch_parser, serve_parser, index_parser, filing_parser):
         service_parser.add_argument("--service-dir", type=Path, default=SERVICE_DIR)
         service_parser.add_argument(
             "--bundle-url",
@@ -124,6 +165,14 @@ def main() -> None:
         from hybridsearch.bundle import fetch
 
         print(fetch(args.service_dir, args.bundle_url))
+    elif args.command == "download-filings":
+        from hybridsearch.rag.financebench import download
+
+        download(FILINGS_DIR)
+    elif args.command == "index-filings":
+        index_filings(args)
+    elif args.command == "search-filings":
+        search_filings(args)
     elif args.command == "serve":
         serve(args)
     elif args.vector:

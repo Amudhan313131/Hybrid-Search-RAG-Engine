@@ -217,3 +217,8 @@ def test_an_interrupted_fetch_continues_with_the_missing_part(release, tmp_path)
     (release / "bm25.config.json.zst.1").unlink()  # already downloaded, so not needed again
     folder = bundle.fetch(tmp_path / "data", release.as_uri())
     assert (folder / "bm25/config.json").read_bytes() == b"{}"
+
+
+def test_fetch_can_be_limited_to_one_folder(release, tmp_path):
+    folder = bundle.fetch(tmp_path / "data", release.as_uri(), only="bm25/")
+    assert [p.name for p in folder.rglob("*") if p.is_file()] == ["config.json"]

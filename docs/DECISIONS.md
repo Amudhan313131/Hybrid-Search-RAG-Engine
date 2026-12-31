@@ -188,3 +188,50 @@ Labelling a sample of the unlabelled results by hand would settle it.
 **Instead of** only using clients that wait for each answer before sending again. Those slow down whenever the server does, so they hide the waiting that real users would see. This mistake is known as coordinated omission.
 **How** requests arrive at random moments at a set average rate, and latency counts from when each one was due.
 **Limit** the load generator shares the machine's 4 cores with the server, so real capacity is probably a little higher.
+
+## 30. Read PDFs with PDFium, and work out lines and tables in our own code
+
+**Chose** `pypdfium2`, the PDF reader inside Chrome, only for characters and their positions. Rows, cells and tables are rebuilt in `rag/parse.py`.
+**Instead of** PyMuPDF, whose AGPL licence requires a service built on it to publish its source, or to buy a licence, or a layout model, which is slow without a GPU. Neither was tested here.
+**Why it matters** plain text extraction loses which year a number belongs to. A table row is kept as `Net income | $5,363 | $4,869`.
+**Limits** no OCR, so scanned pages are empty. Column titles stacked over several lines come out one after another instead of above their column. Table structure was checked by eye on a few pages, because the dataset has no reference for it.
+
+## 31. A chunk never crosses a page, and split tables repeat their column titles
+
+**Why** every chunk has exactly one page, so a citation can always point to it, and evidence pages can be compared directly.
+**Cost** a paragraph that runs over a page break is cut there. A table that continues on the next page keeps its titles only if the PDF repeats them.
+**Sub-headings are not repeated**, only moved along with the rows below them. The first version repeated "Cash Flows from Operating Activities" above the investing rows, which is worse than no label (bug diary 9).
+**Size** 256 tokens including the title, not tuned. Milestone 7 compares sizes.
+
+## 32. Search every chunk together with its document's name
+
+**Why** a cash flow table rarely says "3M" or "10-K 2018", and the 84 filings have almost the same tables. The name comes from the file name, for example "3M 2018 10K".
+**Not measured yet.** Milestone 7 should test it with and without.
+
+## 33. One index segment per filing, with totals added up at search time
+
+**Instead of** one large index that is edited in place, or rebuilt after each change.
+**How** a segment is one file with a filing's chunks, vectors and inverted index. It is never modified. Add, update and delete create, replace or remove one file, and a crash leaves either the old file or the new one.
+**Why the results equal a rebuild** BM25 needs totals over the whole collection, such as how many chunks contain a word. They are added up from the segments for each search, so there is nothing that could go stale.
+**Difference from Lucene** Lucene also uses segments that never change. It only marks deleted documents, and they count in the totals until segments are merged. Here a segment is a whole filing, so deleting removes it completely.
+**Cost** each search visits every segment. That is fine for 84 filings. With many thousands, segments would have to be merged.
+**One process** may write at a time. There is no lock to enforce that.
+
+## 34. Compare filing vectors one by one, not with HNSW
+
+**Why** the 84 filings give 48,074 chunks, and an exact search takes 8.7 ms at the median. HNSW takes 0.4 ms and finds 99% of the true top 10, but writing an answer with a language model will take far longer than either.
+**What exact search gives** deleting is trivial and the results always equal a rebuild. An HNSW graph depends on the order of insertion, and deleting from it leaves holes in the paths that searches follow. The usual fix is to mark points as deleted and rebuild now and then.
+**When to change** the time grows with the number of chunks, so somewhere around a million chunks it would take over 100 ms. That is an estimate, not a measurement. Part 1 has 1.2 million products and uses HNSW.
+**Fairness** the 8.7 ms includes collecting the passages from their segments, and HNSW's 0.4 ms does not.
+
+## 35. Encode each chunk on its own
+
+**Instead of** in batches, as for the products.
+**Why** padding changes a vector's last digits, so a chunk's vector would depend on its neighbours in the batch. Updates would then differ slightly from a rebuild. It also lets an update reuse the vectors of chunks whose text did not change.
+**Cost** 21 minutes for all 84 filings on 4 cores. Batches were not timed.
+
+## 36. Start with the 84 filings that FinanceBench's public questions use
+
+**Why** its repository has 368 PDFs, but the 150 public questions only need 84 (12,013 pages).
+**Weak point** more filings would make retrieval harder and more realistic. Milestone 7 should add the rest, at least once, to see how much results drop.
+**Licence** the questions are CC BY-NC 4.0, non-commercial. They are downloaded at a fixed commit and not stored in this repository.

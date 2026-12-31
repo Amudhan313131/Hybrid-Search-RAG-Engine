@@ -1,0 +1,48 @@
+{
+  "chunk_tokens": 256,
+  "filings": 84,
+  "pages": 12013,
+  "pages_without_text": 65,
+  "pages_without_text_that_have_an_image": 42,
+  "chunks": 48074,
+  "index_mb": 142.876659,
+  "questions": 150,
+  "evidence_pages": 168,
+  "evidence_pages_with_chunks": 168,
+  "evidence_pages_where_the_labelled_page_matches_best": 168,
+  "evidence_pages_with_every_letter_and_digit": 166,
+  "evidence_pages_with_every_number": 165,
+  "evidence_snippets": 189,
+  "snippet_words_in_best_single_chunk": {
+    "median": 0.593607305936073,
+    "snippets_at_least_90_percent": 64
+  },
+  "pages_missing_numbers": {
+    "BLOCK_2016_10K page 67": [
+      "31,2015",
+      "31,2015",
+      "31,2015",
+      "31,2015",
+      "31,2015,",
+      "31,2015,",
+      "31,2016",
+      "31,2016",
+      "31,2016",
+      "31,2016",
+      "31,2016",
+      "31,2016"
+    ],
+    "CVSHEALTH_2018_10K page 303": [
+      "31,2017",
+      "31,2017",
+      "31,2018",
+      "31,2018"
+    ],
+    "PFIZER_2021_10K page 58": [
+      "20203,840",
+      "20209,407",
+      "20213,851",
+      "20219,471"
+    ]
+  }
+}

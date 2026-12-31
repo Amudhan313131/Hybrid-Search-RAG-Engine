@@ -26,6 +26,12 @@ encoder = [
     "torch>=2.5",
     "transformers>=4.46",
 ]
+# Question answering over PDF filings.
+filings = [
+    "onnxruntime>=1.20",
+    "pypdfium2>=4.30",
+    "tokenizers>=0.20",
+]
 
 [project.scripts]
 hybridsearch = "hybridsearch.cli:main"

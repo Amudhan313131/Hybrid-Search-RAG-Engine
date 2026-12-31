@@ -57,3 +57,17 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** a part being downloaded and the joined file were both named `products.arrow.zst.partial`. It only happened for files that are in the top folder and not split. In the tests, every file came in two parts.
 **Fix** the joined file has its own name, and the tests now include an unsplit file in the top folder.
 **Lesson** test data should cover each shape the real data has. Running the real thing once found what the tests did not.
+
+## 9. Capital spending was labelled as operating cash flow (milestone 6)
+
+**Symptom** found by reading the chunks of 3M's cash flow statement. The table is split into parts, and the part with "Purchases of property, plant and equipment" had "Cash Flows from Operating Activities" above it. That row belongs to investing activities.
+**Cause** every part repeats the lines above the first row of numbers. The first sub-heading is one of those lines, but it only describes the rows directly below it.
+**Fix** sub-headings are now part of the table's body. When a cut falls right after one, it moves to the next part.
+**Lesson** no count of missing words could have shown this, because nothing was missing. Read the output.
+
+## 10. Two extraction problems that only showed on real pages (milestone 6)
+
+**Symptom** the first version turned "following" into "fofollowing" and "Industrial" into "Indudustrial" in 3M's report. Other filings looked fine.
+**Cause** PDFium was asked for the text inside rectangles. In some PDFs every letter is placed separately, so the rectangles overlap and letters are read twice.
+**Fix** read characters one by one, each exactly once, and join them into words at the spaces.
+**Lesson** check more than one file. PDFs from different companies are built very differently.

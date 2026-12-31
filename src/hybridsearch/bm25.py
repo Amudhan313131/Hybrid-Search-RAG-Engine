@@ -21,6 +21,15 @@ class Hit(NamedTuple):
     score: float
 
 
+def idf(n_docs: int, doc_freq: int) -> float:
+    return float(np.log1p((n_docs - doc_freq + 0.5) / (doc_freq + 0.5)))
+
+
+def length_norm(doc_lens: np.ndarray, avg_len: float, k1: float, b: float) -> np.ndarray:
+    """K_d for every document."""
+    return k1 * (1 - b + b * doc_lens / avg_len)
+
+
 class BM25:
     def __init__(self, index: InvertedIndex, k1: float = 1.2, b: float = 0.75):
         if k1 <= 0 or not 0 <= b <= 1:
@@ -29,10 +38,10 @@ class BM25:
         total_len = int(index.doc_lens.sum())
         avg_len = total_len / index.n_docs if total_len else 1.0
         # K_d does not depend on the query, so compute it once per document.
-        self._length_norm = k1 * (1 - b + b * index.doc_lens / avg_len)
+        self._length_norm = length_norm(index.doc_lens, avg_len, k1, b)
 
     def idf(self, doc_freq: int) -> float:
-        return float(np.log1p((self.index.n_docs - doc_freq + 0.5) / (doc_freq + 0.5)))
+        return idf(self.index.n_docs, doc_freq)
 
     def scores(self, query_tokens: list[str]) -> np.ndarray:
         """Score every document, one query term at a time."""
