@@ -1,4 +1,4 @@
-"""The FinQA part of T²-RAGBench: 8,281 questions, each about one page of an annual report.
+"""The FinQA part of T²-RAGBench: 8,280 usable questions, each about one page of an annual report.
 
 The original FinQA questions only made sense next to their page ("what was the change in 2015?").
 T²-RAGBench had a language model rewrite them so that they name the company and the year, which
@@ -33,6 +33,7 @@ def download(folder: Path) -> None:
 
 
 def load_questions(folder: Path, split: str) -> list[Question]:
+    """The questions of one split. One test question is empty in the dataset and is left out."""
     return [
         Question(
             question_id=row["id"],
@@ -42,6 +43,7 @@ def load_questions(folder: Path, split: str) -> list[Question]:
             evidence=(Evidence(_doc_id(row), 0, row["context"], row["context"]),),
         )
         for row in _rows(folder, split)
+        if row["question"].strip()
     ]
 
 

@@ -13,7 +13,9 @@ def test_questions_point_to_a_file_named_after_company_and_year(tmp_path):
         "report_year": "2008",
         "page_number": "17",
     }
-    (tmp_path / "dev.jsonl").write_text(json.dumps(row) + "\n")
+    (tmp_path / "dev.jsonl").write_text(
+        json.dumps(row) + "\n" + json.dumps(row | {"question": ""}) + "\n"
+    )
     [question] = load_questions(tmp_path, "dev")
     assert question.doc_id == "Interpublic_Group_of_Companies_The_2008_page_17"
     assert [(e.doc_id, e.page) for e in question.evidence] == [(question.doc_id, 0)]

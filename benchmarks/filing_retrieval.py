@@ -5,7 +5,7 @@ to choose anything:
 
     financebench       150 questions over all 358 readable filings (the headline)
     financebench-84    the same questions over only the 84 filings they are about
-    finqa-test         1,147 questions over 2,789 single pages
+    finqa-test         1,146 questions over 2,789 single pages
 
 For each: every search on its own, fused, and with both re-rankers. On financebench-84 it also
 varies how the filings are cut up. Those rows only show whether the choice made on FinQA
@@ -51,12 +51,12 @@ def evaluate(search: FilingSearch, questions: list, rerank: bool) -> dict:
         chosen = {name: model["chosen"] for name, model in tuning["models"].items()}
     search.fused(questions[0].text)  # warm up
     for question in questions:
-        timed("bm25", search.bm25, question.text)
-        timed("vectors", search.vectors, question.text)
-        fused = search.fused(question.text)
+        by_words = timed("bm25", search.bm25, question.text)
+        by_vector = timed("vectors", search.vectors, question.text)
+        fused = search.fuse(by_words, by_vector)
         found = {
-            "BM25": rows_of(search.bm25(question.text)),
-            "vectors": rows_of(search.vectors(question.text)),
+            "BM25": rows_of(by_words),
+            "vectors": rows_of(by_vector),
             "fused": rows_of(fused),
         }
         for model, settings in chosen.items():
@@ -84,7 +84,12 @@ def evaluate(search: FilingSearch, questions: list, rerank: bool) -> dict:
         )
         # Finding the filing is a different problem from finding the page inside it.
         systems[name]["right_filing_first"] = float(
-            np.mean([r[0][0] == q.doc_id for r, q in zip(rankings[name], questions, strict=True)])
+            np.mean(
+                [
+                    bool(r) and r[0][0] == q.doc_id
+                    for r, q in zip(rankings[name], questions, strict=True)
+                ]
+            )
         )
     return {
         "questions": len(questions),

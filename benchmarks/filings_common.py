@@ -65,7 +65,10 @@ class FilingSearch:
         return self.joined.nearest(self.encoder.encode_query(question), DEPTH)
 
     def fused(self, question: str) -> list[Hit]:
-        return self._fuse([self.bm25(question), self.vectors(question)], self._weights)
+        return self.fuse(self.bm25(question), self.vectors(question))
+
+    def fuse(self, by_words: list[Hit], by_vector: list[Hit]) -> list[Hit]:
+        return self._fuse([by_words, by_vector], self._weights)
 
     def rerank_scores(self, model: str, question: str, hits: Sequence[Hit]) -> dict[int, float]:
         if model not in self._rerankers:
