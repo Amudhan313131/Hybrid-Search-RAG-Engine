@@ -162,6 +162,16 @@ def test_problems_are_reported(tmp_path, pdfs):
     assert index.search_bm25("cash") == index.search_vectors("cash") == []
 
 
+def test_sync_skips_damaged_files_and_carries_on(tmp_path, pdfs):
+    (pdfs / "A.pdf").write_bytes(b"%PDF-1.4 cut off")
+    write(pdfs, "B", seed=1)
+    actions = {}
+    index = open_index(tmp_path / "index")
+    index.sync(pdfs, actions.__setitem__)
+    assert actions["A"].startswith("skipped: ") and "cannot be opened" in actions["A"]
+    assert [s.doc_id for s in index.segments] == ["B"]
+
+
 def test_passages_name_their_document_and_page(tmp_path, pdfs):
     index = open_index(tmp_path / "index")
     index.add(write_pdf(pdfs / "3M_2018_10K.pdf", [lines("cash"), lines("goodwill")]))

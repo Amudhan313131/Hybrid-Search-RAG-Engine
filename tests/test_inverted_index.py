@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from hybridsearch.inverted_index import InvertedIndex, build_index
+from hybridsearch.inverted_index import InvertedIndex, build_index, merge
 
 DOCS = [
     ("A", ["red", "running", "shoes"]),
@@ -59,3 +59,15 @@ def test_empty_corpus():
 def test_term_frequency_overflow_is_an_error_not_a_wraparound():
     with pytest.raises(ValueError, match="uint16"):
         build_index([("A", ["spam"] * 70_000)])
+
+
+def test_merging_parts_equals_building_once():
+    rng = np.random.default_rng(0)
+    docs = [(str(i), [f"t{t}" for t in rng.zipf(1.5, rng.integers(0, 20))]) for i in range(200)]
+    whole = build_index(docs)
+    merged = merge([build_index(docs[a:b]) for a, b in [(0, 50), (50, 51), (51, 51), (51, 200)]])
+    assert merged.vocab == whole.vocab
+    assert merged.external_ids == whole.external_ids
+    for name in ("offsets", "doc_ids", "tfs", "doc_lens"):
+        np.testing.assert_array_equal(getattr(merged, name), getattr(whole, name))
+        assert getattr(merged, name).dtype == getattr(whole, name).dtype

@@ -112,3 +112,26 @@ def build_index(docs: Iterable[tuple[str, Sequence[str]]]) -> InvertedIndex:
         doc_lens=np.array(doc_lens, dtype=np.int32),
         external_ids=external_ids,
     )
+
+
+def merge(indexes: Sequence[InvertedIndex]) -> InvertedIndex:
+    """One index holding the documents of all, in order. Gives what `build_index` would give for
+    the same documents, but without reading their text again."""
+    vocab: dict[str, int] = {}
+    terms, docs, first_doc = [], [], 0
+    for index in indexes:
+        new_ids = np.array([vocab.setdefault(t, len(vocab)) for t in index.vocab], dtype=np.int32)
+        terms.append(np.repeat(new_ids, np.diff(index.offsets)))
+        docs.append(index.doc_ids + np.int32(first_doc))
+        first_doc += index.n_docs
+    all_terms = np.concatenate(terms)
+    order = np.argsort(all_terms, kind="stable")  # as in build_index, keeps documents in order
+    doc_freqs = np.bincount(all_terms, minlength=len(vocab))
+    return InvertedIndex(
+        vocab=vocab,
+        offsets=np.concatenate(([0], np.cumsum(doc_freqs))).astype(np.int64),
+        doc_ids=np.concatenate(docs)[order],
+        tfs=np.concatenate([index.tfs for index in indexes])[order],
+        doc_lens=np.concatenate([index.doc_lens for index in indexes]),
+        external_ids=[external_id for index in indexes for external_id in index.external_ids],
+    )

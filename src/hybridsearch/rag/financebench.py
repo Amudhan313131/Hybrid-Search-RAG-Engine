@@ -15,6 +15,7 @@ from pathlib import Path
 _COMMIT = "cc39aeb4afdf33909ee1412188bf89035950c2eb"
 _BASE_URL = f"https://raw.githubusercontent.com/patronus-ai/financebench/{_COMMIT}"
 _QUESTIONS = "financebench_open_source.jsonl"
+_FILINGS = "financebench_document_information.jsonl"
 
 
 @dataclass(frozen=True)
@@ -34,14 +35,26 @@ class Question:
     evidence: tuple[Evidence, ...]
 
 
-def download(folder: Path) -> None:
-    """Fetch the questions and the 84 filings they are about (159 MB)."""
-    (folder / "pdfs").mkdir(parents=True, exist_ok=True)
-    _fetch(f"data/{_QUESTIONS}", folder / _QUESTIONS)
-    doc_ids = sorted({question.doc_id for question in load_questions(folder)})
+def download(folder: Path, everything: bool = False) -> None:
+    """Fetch the questions and the 84 filings they are about (159 MB).
+
+    With `everything`, fetch all 360 filings that the dataset lists, which makes finding the
+    right page harder. Two of them are damaged and cannot be opened. The repository also has 8
+    PDFs that are not on the list. Five are copies of others under a different name, and finding
+    a copy would wrongly count as a mistake.
+    """
+    pdfs = folder / ("all-pdfs" if everything else "pdfs")
+    pdfs.mkdir(parents=True, exist_ok=True)
+    for name in (_QUESTIONS, _FILINGS):
+        _fetch(f"data/{name}", folder / name)
+    if everything:
+        rows = (folder / _FILINGS).read_text().splitlines()
+        doc_ids = sorted({json.loads(row)["doc_name"] for row in rows})
+    else:
+        doc_ids = sorted({question.doc_id for question in load_questions(folder)})
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(lambda d: _fetch(f"pdfs/{d}.pdf", folder / "pdfs" / f"{d}.pdf"), doc_ids))
-    print(f"{len(doc_ids)} filings in {folder / 'pdfs'}")
+        list(pool.map(lambda d: _fetch(f"pdfs/{d}.pdf", pdfs / f"{d}.pdf"), doc_ids))
+    print(f"{len(doc_ids)} filings in {pdfs}")
 
 
 def _fetch(name: str, target: Path) -> None:

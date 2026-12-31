@@ -124,7 +124,12 @@ def main() -> None:
     search_parser.add_argument("--vector", action="store_true", help="use HNSW, not BM25")
     fetch_parser = commands.add_parser("fetch", help="download the prebuilt indexes and models")
     serve_parser = commands.add_parser("serve", help="run the search API, fetching first")
-    commands.add_parser("download-filings", help="fetch FinanceBench and its PDFs (160 MB)")
+    filings_download_parser = commands.add_parser(
+        "download-filings", help="fetch FinanceBench and its PDFs (160 MB)"
+    )
+    filings_download_parser.add_argument(
+        "--all", action="store_true", help="all 360 filings (700 MB), not only the 84 needed"
+    )
     index_parser = commands.add_parser(
         "index-filings", help="make the filing index match a folder of PDFs"
     )
@@ -168,7 +173,7 @@ def main() -> None:
     elif args.command == "download-filings":
         from hybridsearch.rag.financebench import download
 
-        download(FILINGS_DIR)
+        download(FILINGS_DIR, args.all)
     elif args.command == "index-filings":
         index_filings(args)
     elif args.command == "search-filings":

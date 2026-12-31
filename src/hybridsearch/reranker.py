@@ -17,13 +17,15 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 BASE_MODEL = "cross-encoder/ms-marco-MiniLM-L6-v2"
 BASE_REVISION = "233902d25c440f23af6f7d6e94d2946bac0bee0a"
-MAX_TOKENS = 96  # query and product together
+MAX_TOKENS = 96  # query and product together. Passages of filings need more.
 
 
-def encode_pairs(tokenizer, queries: Sequence[str], passages: Sequence[str]) -> list[dict]:
+def encode_pairs(
+    tokenizer, queries: Sequence[str], passages: Sequence[str], max_tokens: int = MAX_TOKENS
+) -> list[dict]:
     """Tokenize each (query, passage) pair, cutting the passage if the pair is too long."""
     encoded = tokenizer(
-        list(queries), list(passages), truncation="only_second", max_length=MAX_TOKENS
+        list(queries), list(passages), truncation="only_second", max_length=max_tokens
     )
     return [dict(zip(encoded, values, strict=True)) for values in zip(*encoded.values())]  # noqa: B905
 

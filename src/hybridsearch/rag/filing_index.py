@@ -7,10 +7,10 @@ single file. A segment is never modified. So
     update  replaces it
     delete  removes it
 
-and no other document is touched. A search visits every segment. The numbers that BM25 needs
-about the whole collection (how many chunks there are, how long they are on average, how many
-contain a term) are added up from the segments at search time. That makes the scores the same
-as if everything had been indexed from scratch, whatever happened before.
+and no other document is touched. Searching needs numbers about the whole collection, such as how
+many chunks contain a term, so the segments are joined in memory after a change. The joined index
+depends only on which documents are present, never on how they got there. That is why the results
+are the same as if everything had been indexed from scratch.
 
 Vectors are compared one by one instead of through HNSW: see decision 34.
 """
@@ -25,9 +25,10 @@ from pathlib import Path
 from typing import NamedTuple, Protocol
 
 import numpy as np
+from pypdfium2 import PdfiumError
 
-from hybridsearch.bm25 import idf, length_norm
-from hybridsearch.inverted_index import InvertedIndex, build_index
+from hybridsearch.bm25 import BM25, Hit
+from hybridsearch.inverted_index import InvertedIndex, build_index, merge
 from hybridsearch.rag.chunk import Chunk, chunk_page
 from hybridsearch.rag.parse import read_pages
 from hybridsearch.tokenize import tokenize
@@ -50,7 +51,8 @@ class PassageEncoder(Protocol):
 
 @dataclass(frozen=True)
 class FilingConfig:
-    chunk_tokens: int = 256  # not tuned yet: milestone 7 compares sizes
+    chunk_tokens: int = 256
+    with_title: bool = True  # search every chunk together with its document's name
     k1: float = 1.2
     b: float = 0.75
 
@@ -64,10 +66,6 @@ class Segment:
     vectors: np.ndarray  # one row per chunk
     postings: InvertedIndex
 
-    @property
-    def title(self) -> str:
-        return title_of(self.doc_id)
-
 
 class Passage(NamedTuple):
     doc_id: str
@@ -75,6 +73,28 @@ class Passage(NamedTuple):
     number: int  # position of the chunk in its document
     text: str
     score: float
+
+
+class Joined:
+    """All segments as one, ready to search. Rows count through the chunks of every segment."""
+
+    def __init__(self, segments: Sequence[Segment], k1: float, b: float):
+        self.segments = segments
+        self.bm25 = BM25(merge([s.postings for s in segments]), k1, b)
+        self.vectors = np.concatenate([s.vectors for s in segments])
+        self.chunks = [(s.doc_id, number, c) for s in segments for number, c in enumerate(s.chunks)]
+
+    def nearest(self, vector: np.ndarray, k: int) -> list[Hit]:
+        """Exact search. Equal scores are ordered by row, as in BM25."""
+        scores = self.vectors @ vector
+        k = min(k, len(scores))
+        candidates = np.flatnonzero(scores >= np.partition(scores, -k)[-k])
+        order = np.lexsort((candidates, -scores[candidates]))[:k]
+        return [Hit(int(row), float(scores[row])) for row in candidates[order]]
+
+    def passages(self, hits: Sequence[Hit]) -> list[Passage]:
+        found = [(*self.chunks[hit.doc_id], hit.score) for hit in hits]
+        return [Passage(doc, chunk.page, n, chunk.text, score) for doc, n, chunk, score in found]
 
 
 def title_of(doc_id: str) -> str:
@@ -97,6 +117,7 @@ class FilingIndex:
         # the index came about.
         self._segments = [_read(path) for path in folder.glob("*.npz")]
         self._segments.sort(key=lambda s: s.doc_id)
+        self._joined: Joined | None = None
 
     @property
     def segments(self) -> list[Segment]:
@@ -126,7 +147,7 @@ class FilingIndex:
     def sync(
         self, pdf_dir: Path, progress: Callable[[str, str], None] = lambda doc_id, action: None
     ) -> None:
-        """Make the index match a folder of PDFs."""
+        """Make the index match a folder of PDFs. One bad file does not stop the rest."""
         pdfs = sorted(pdf_dir.glob("*.pdf"))
         if not pdfs:
             raise FileNotFoundError(f"no PDFs in {pdf_dir}")  # more likely a typo than a wish
@@ -134,62 +155,63 @@ class FilingIndex:
             self.remove(doc_id)
             progress(doc_id, "removed")
         for pdf in pdfs:
-            progress(pdf.stem, self.add(pdf))
+            try:
+                progress(pdf.stem, self.add(pdf))
+            except ValueError as problem:
+                progress(pdf.stem, f"skipped: {problem}")
+
+    @property
+    def joined(self) -> Joined:
+        """Built on the first search after a change. An index with no documents has none."""
+        segments, joined = self._segments, self._joined
+        # Compares the list instead of using a flag. If an update lands while a search is still
+        # joining the old segments, the next search must not take that for the new state.
+        if joined is None or joined.segments is not segments:
+            joined = self._joined = Joined(segments, self.config.k1, self.config.b)
+        return joined
 
     def search_bm25(self, query: str, k: int = 10) -> list[Passage]:
-        segments = self._segments  # an update swaps the list, so this search is unaffected
-        n_chunks = sum(len(s.chunks) for s in segments)
-        total_len = sum(int(s.postings.doc_lens.sum()) for s in segments)
-        if not total_len:
+        if not self._segments:
             return []
-        norms = [
-            length_norm(s.postings.doc_lens, total_len / n_chunks, self.config.k1, self.config.b)
-            for s in segments
-        ]
-        scores = [np.zeros(len(s.chunks)) for s in segments]
-        for term in tokenize(query, stem=True):
-            postings = [s.postings.postings(term) for s in segments]
-            weight = idf(n_chunks, sum(len(rows) for rows, _ in postings))
-            for score, norm, (rows, tfs) in zip(scores, norms, postings, strict=True):
-                if len(rows):
-                    score[rows] += weight * tfs / (tfs + norm[rows])
-        return [p for p in _best(segments, scores, k) if p.score > 0]
+        joined = self.joined  # an update swaps it, so this search is unaffected
+        return joined.passages(joined.bm25.search(tokenize(query, stem=True), k))
 
     def search_vectors(self, query: str, k: int = 10) -> list[Passage]:
-        segments = self._segments
-        if not segments:
+        if not self._segments:
             return []
-        vector = self._encoder.encode_query(query)
-        # One product per segment, not one for all: the last digits of a matrix product can
-        # depend on the shape of the matrix.
-        return _best(segments, [s.vectors @ vector for s in segments], k)
+        joined = self.joined
+        return joined.passages(joined.nearest(self._encoder.encode_query(query), k))
 
     def _build(self, pdf: Path, pdf_hash: str, old: Segment | None) -> Segment:
-        title = title_of(pdf.stem)
+        try:
+            pages = read_pages(pdf)
+        except PdfiumError as error:
+            raise ValueError(f"{pdf} cannot be opened: {error}") from error
+        title = title_of(pdf.stem) + "\n" if self.config.with_title else ""
         count = self._encoder.count_tokens
         room = min(self.config.chunk_tokens, self._encoder.max_tokens - 2) - count(title)
         chunks = [
             chunk
-            for page, blocks in enumerate(read_pages(pdf))
+            for page, blocks in enumerate(pages)
             for chunk in chunk_page(blocks, page, count, room)
         ]
         if not chunks:
             raise ValueError(f"{pdf} has no text. It may be a scan, which would need OCR.")
-        texts = [f"{title}\n{chunk.text}" for chunk in chunks]
+        texts = [title + chunk.text for chunk in chunks]
         return Segment(
             pdf.stem,
             pdf_hash,
             self._settings_hash(),
             chunks,
-            self._encode(texts, old),
+            self._encode(texts, title, old),
             build_index((str(i), tokenize(text, stem=True)) for i, text in enumerate(texts)),
         )
 
-    def _encode(self, texts: list[str], old: Segment | None) -> np.ndarray:
+    def _encode(self, texts: list[str], title: str, old: Segment | None) -> np.ndarray:
         """Encoding is the slow step, so keep the vectors of chunks that did not change."""
         known: dict[str, np.ndarray] = {}
         if old and old.settings_hash == self._settings_hash():
-            texts_before = (f"{old.title}\n{chunk.text}" for chunk in old.chunks)
+            texts_before = (title + chunk.text for chunk in old.chunks)
             known = dict(zip(texts_before, old.vectors, strict=True))
         new = [text for text in dict.fromkeys(texts) if text not in known]
         known.update(zip(new, self._encoder.encode_passages(new), strict=True))
@@ -200,6 +222,7 @@ class FilingIndex:
             "format": _FORMAT,
             "encoder": self._encoder.name,
             "chunk_tokens": self.config.chunk_tokens,
+            "with_title": self.config.with_title,
         }
         return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -209,22 +232,6 @@ class FilingIndex:
     def _replace(self, doc_id: str, new: list[Segment]) -> None:
         kept = [s for s in self._segments if s.doc_id != doc_id]
         self._segments = sorted(kept + new, key=lambda s: s.doc_id)
-
-
-def _best(segments: list[Segment], scores: list[np.ndarray], k: int) -> list[Passage]:
-    if k <= 0:
-        raise ValueError(f"k must be positive, got {k}")
-    flat = np.concatenate(scores)
-    starts = np.cumsum([0] + [len(s) for s in scores])
-    passages = []
-    for row in np.argsort(-flat, kind="stable")[:k]:  # stable: equal scores keep their order
-        which = int(np.searchsorted(starts, row, side="right")) - 1
-        number = int(row - starts[which])
-        chunk = segments[which].chunks[number]
-        passages.append(
-            Passage(segments[which].doc_id, chunk.page, number, chunk.text, float(flat[row]))
-        )
-    return passages
 
 
 def _write(path: Path, segment: Segment) -> None:

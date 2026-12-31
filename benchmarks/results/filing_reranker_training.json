@@ -1,0 +1,10 @@
+{
+  "questions": 6251,
+  "pairs": 49901,
+  "steps": 782,
+  "learning_rate": 3e-05,
+  "seed": 0,
+  "minutes": 35.7,
+  "first_loss": 0.5535,
+  "final_loss": 0.2202
+}

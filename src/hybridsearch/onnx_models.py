@@ -94,8 +94,10 @@ class OnnxReranker(_Model):
     padded to the longest in their batch. Sizes 2 to 4 measured about the same, 50 half as fast.
     """
 
-    def __init__(self, folder: Path, threads: int, batch_size: int = 3):
-        super().__init__(folder, MAX_PAIR_TOKENS, "only_second")
+    def __init__(
+        self, folder: Path, threads: int, batch_size: int = 3, max_tokens: int = MAX_PAIR_TOKENS
+    ):
+        super().__init__(folder, max_tokens, "only_second")
         self._pool = ThreadPoolExecutor(threads, thread_name_prefix="rerank")
         self._batch_size = batch_size
 
