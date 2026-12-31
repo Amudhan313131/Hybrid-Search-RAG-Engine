@@ -71,3 +71,17 @@ Each entry: symptom, cause, fix, lesson.
 **Cause** PDFium was asked for the text inside rectangles. In some PDFs every letter is placed separately, so the rectangles overlap and letters are read twice.
 **Fix** read characters one by one, each exactly once, and join them into words at the spaces.
 **Lesson** check more than one file. PDFs from different companies are built very differently.
+
+## 11. "FY2018" matched nothing (milestone 7)
+
+**Symptom** BM25 found 0.95 of the right pages in the top 5 on FinQA and 0.11 on FinanceBench. For "FY2018 capital expenditure for 3M", its first result was a report by MGM Resorts from 2015.
+**Cause** the tokenizer keeps "FY2018" as one word. Filings write "2018", so the year was ignored, and the rest of the question ("relying on the details shown in the cash flow statement") fits any company. FinQA's questions write years as filings do, so tuning there could not show it.
+**Fix** spell out fiscal years and quarters, and search only the company and year in the question (decisions 39 and 40).
+**Lesson** a high score on data that is easier than real use says little. Look at real questions before tuning.
+
+## 12. An empty question stopped the benchmark (milestone 7)
+
+**Symptom** the FinQA test run crashed after eight minutes, while adding up the results.
+**Cause** one of the 1,147 test questions is an empty string in the dataset. BM25 found nothing, and the code asked for the first result.
+**Fix** that question is left out, and a search without results now counts as wrong instead of crashing.
+**Lesson** check a new dataset for empty fields before a long run.

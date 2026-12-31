@@ -7,7 +7,7 @@ with the index that was built from scratch. "Equal" means the same passages, in 
 with exactly the same scores.
 
 Also times the changes and the searches, and compares exact vector search with HNSW.
-Writes benchmarks/results/filings_updates.json. Needs `hybridsearch index-filings`.
+Writes benchmarks/results/filings_updates.json. Needs scripts/make_filing_models.py.
 """
 
 import json
@@ -20,16 +20,15 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
+from filings_common import ENCODER, FILINGS, open_index
 
 from hybridsearch.bm25 import BM25
-from hybridsearch.bundle import fetch
-from hybridsearch.cli import FILING_INDEX_DIR, FILINGS_DIR, SERVICE_DIR
 from hybridsearch.hnsw import HNSW
 from hybridsearch.inverted_index import build_index
 from hybridsearch.onnx_models import OnnxPassageEncoder
 from hybridsearch.rag.filing_index import FilingIndex, title_of
 from hybridsearch.rag.financebench import load_questions
-from hybridsearch.tokenize import tokenize
+from hybridsearch.rag.terms import filing_terms
 
 RESULTS = Path(__file__).parent / "results" / "filings_updates.json"
 SEED = 0
@@ -68,13 +67,15 @@ def equal_to_one_big_index(index: FilingIndex, questions: list[str]) -> dict[str
     chunks = [(s.doc_id, i, c.text) for s in index.segments for i, c in enumerate(s.chunks)]
     big = BM25(
         build_index(
-            (str(row), tokenize(f"{title_of(doc_id)}\n{text}", stem=True))
+            (str(row), filing_terms(f"{title_of(doc_id)}\n{text}"))
             for row, (doc_id, _, text) in enumerate(chunks)
-        )
+        ),
+        index.config.k1,
+        index.config.b,
     )
     equal = sum(
         [(p.doc_id, p.number, p.score) for p in index.search_bm25(question, K)]
-        == [(*chunks[h.doc_id][:2], h.score) for h in big.search(tokenize(question, stem=True), K)]
+        == [(*chunks[h.doc_id][:2], h.score) for h in big.search(filing_terms(question), K)]
         for question in questions
     )
     return {"questions": len(questions), "bm25_equal": equal}
@@ -86,20 +87,17 @@ def milliseconds(search, questions: list[str]) -> dict[str, float]:
 
 
 def main() -> None:
-    questions = [q.text for q in load_questions(FILINGS_DIR)]
-    encoder = RememberQueries(
-        OnnxPassageEncoder(fetch(SERVICE_DIR, only="encoder/") / "encoder", os.cpu_count())
-    )
-    scratch = FilingIndex(FILING_INDEX_DIR, encoder)
-    pdfs = {path.stem: path for path in (FILINGS_DIR / "pdfs").glob("*.pdf")}
-    if {s.doc_id for s in scratch.segments} != set(pdfs):
-        raise SystemExit("run `hybridsearch index-filings` first")
+    questions = [q.text for q in load_questions(FILINGS)]
+    pdfs = {path.stem: path for path in (FILINGS / "pdfs").glob("*.pdf")}
+    source = open_index(FILINGS / "pdfs").folder
+    encoder = RememberQueries(OnnxPassageEncoder(ENCODER, os.cpu_count() or 1))
+    scratch = FilingIndex(source, encoder)
     chosen = random.Random(SEED).sample(sorted(pdfs), 8)
     deleted, replaced = chosen[:4], chosen[4:]
     seconds: dict[str, dict[str, float]] = {}
 
     with tempfile.TemporaryDirectory() as folder:
-        shutil.copytree(FILING_INDEX_DIR, Path(folder) / "index")
+        shutil.copytree(source, Path(folder) / "index")
         index = FilingIndex(Path(folder) / "index", encoder)
         seconds["delete"] = {d: timed(index.remove, d) for d in deleted}
         for doc_id in replaced:

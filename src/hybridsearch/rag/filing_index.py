@@ -123,7 +123,7 @@ class FilingIndex:
 
     def __init__(self, folder: Path, encoder: PassageEncoder, config: FilingConfig | None = None):
         self.config = config or FilingConfig()
-        self._folder = folder
+        self.folder = folder
         self._encoder = encoder
         folder.mkdir(parents=True, exist_ok=True)
         for leftover in folder.glob("*.partial"):  # from a write that was interrupted
@@ -248,7 +248,7 @@ class FilingIndex:
         return hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:16]
 
     def _path(self, doc_id: str) -> Path:
-        return self._folder / f"{doc_id}.npz"
+        return self.folder / f"{doc_id}.npz"
 
     def _replace(self, doc_id: str, new: list[Segment]) -> None:
         kept = [s for s in self._segments if s.doc_id != doc_id]
@@ -290,7 +290,7 @@ def _read(path: Path) -> Segment:
         )
         return Segment(
             details["doc_id"],
-            details["encoding"],
+            details.get("encoding", ""),  # missing in format 1, which `add` then rebuilds
             details["pdf_hash"],
             details["settings_hash"],
             chunks,

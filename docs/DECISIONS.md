@@ -201,37 +201,78 @@ Labelling a sample of the unlabelled results by hand would settle it.
 **Why** every chunk has exactly one page, so a citation can always point to it, and evidence pages can be compared directly.
 **Cost** a paragraph that runs over a page break is cut there. A table that continues on the next page keeps its titles only if the PDF repeats them.
 **Sub-headings are not repeated**, only moved along with the rows below them. The first version repeated "Cash Flows from Operating Activities" above the investing rows, which is worse than no label (bug diary 9).
-**Size** 256 tokens including the title, not tuned. Milestone 7 compares sizes.
+**Size** 128 tokens including the title. On FinQA's dev questions the fused search had an MRR of 0.838 at 128 tokens, 0.816 at 256 and 0.785 at 512. 64 tokens scored 0.841 but give twice as many chunks to store and search, so the largest size within 0.005 of the best was taken. On FinanceBench the size made no measurable difference to recall@5.
 
 ## 32. Search every chunk together with its document's name
 
 **Why** a cash flow table rarely says "3M" or "10-K 2018", and the 84 filings have almost the same tables. The name comes from the file name, for example "3M 2018 10K".
-**Not measured yet.** Milestone 7 should test it with and without.
+**Measured in milestone 7.** On FinQA, MRR falls from 0.838 to 0.657 without the title. On FinanceBench there is no measurable difference, because the filter by company and year (decision 40) already does that job.
 
-## 33. One index segment per filing, with totals added up at search time
+## 33. One index segment per filing, joined in memory
 
 **Instead of** one large index that is edited in place, or rebuilt after each change.
 **How** a segment is one file with a filing's chunks, vectors and inverted index. It is never modified. Add, update and delete create, replace or remove one file, and a crash leaves either the old file or the new one.
-**Why the results equal a rebuild** BM25 needs totals over the whole collection, such as how many chunks contain a word. They are added up from the segments for each search, so there is nothing that could go stale.
+**Why the results equal a rebuild** BM25 needs totals over the whole collection, such as how many chunks contain a word. The first version added them up from the segments for each search. Since milestone 7, the segments are joined into one index in memory at the first search after a change. The files on disk stay separate.
 **Difference from Lucene** Lucene also uses segments that never change. It only marks deleted documents, and they count in the totals until segments are merged. Here a segment is a whole filing, so deleting removes it completely.
-**Cost** each search visits every segment. That is fine for 84 filings. With many thousands, segments would have to be merged.
+**Why it changed** visiting every segment made BM25 take 22 ms at the median for 84 filings. Joined, it takes 7.2 ms with twice as many chunks.
+**Cost** the first search after a change has to join everything again, and the whole index must fit in memory.
 **One process** may write at a time. There is no lock to enforce that.
 
 ## 34. Compare filing vectors one by one, not with HNSW
 
-**Why** the 84 filings give 48,074 chunks, and an exact search takes 8.7 ms at the median. HNSW takes 0.4 ms and finds 99% of the true top 10, but writing an answer with a language model will take far longer than either.
+**Why** exact search takes 2.2 ms at the median for the 99,379 chunks of 84 filings. HNSW takes 0.5 ms and finds 98.5% of the true top 10. Writing an answer with a language model will take far longer than either.
 **What exact search gives** deleting is trivial and the results always equal a rebuild. An HNSW graph depends on the order of insertion, and deleting from it leaves holes in the paths that searches follow. The usual fix is to mark points as deleted and rebuild now and then.
-**When to change** the time grows with the number of chunks, so somewhere around a million chunks it would take over 100 ms. That is an estimate, not a measurement. Part 1 has 1.2 million products and uses HNSW.
-**Fairness** the 8.7 ms includes collecting the passages from their segments, and HNSW's 0.4 ms does not.
+**It also makes filters easy** (decision 40). An HNSW search that may only return 1 filing in 100 has to walk through many points it cannot use.
+**When to change** the time grows with the number of chunks. With all 358 filings (432,289 chunks), BM25, encoding the question and vector search take 65 ms together. Part 1 has 1.2 million products and uses HNSW.
 
 ## 35. Encode each chunk on its own
 
 **Instead of** in batches, as for the products.
 **Why** padding changes a vector's last digits, so a chunk's vector would depend on its neighbours in the batch. Updates would then differ slightly from a rebuild. It also lets an update reuse the vectors of chunks whose text did not change.
-**Cost** 21 minutes for all 84 filings on 4 cores. Batches were not timed.
+**Cost** on 600 chunks, one by one ran at 44 chunks per second and batches at 105 (with bf16). 8-bit weights win that back (decision 38).
 
-## 36. Start with the 84 filings that FinanceBench's public questions use
+## 36. Search all 358 readable filings, not only the 84 with questions
 
-**Why** its repository has 368 PDFs, but the 150 public questions only need 84 (12,013 pages).
-**Weak point** more filings would make retrieval harder and more realistic. Milestone 7 should add the rest, at least once, to see how much results drop.
+**Why** a search over only the filings that have questions is easier than real use. Milestone 6 started with 84, and milestone 7 added the rest.
+**Why 358 and not 368** the repository has 368 PDFs, but the dataset's list has 360. The other 8 include 5 copies under a different name, and finding a copy would wrongly count as a mistake. Two of the 360 are damaged in the repository itself.
+**How much harder it is** recall@5 is 0.510 with 358 filings and 0.530 with 84, on the 50 test questions.
+**Some copies remain** for example, a page of Amcor's 2023 report is also in its 2022 report. Finding it there counts as wrong, so the scores are slightly too low.
 **Licence** the questions are CC BY-NC 4.0, non-commercial. They are downloaded at a fixed commit and not stored in this repository.
+
+## 37. Tune on FinQA first
+
+**Chose** the FinQA part of T²-RAGBench: 2,789 single pages of company reports with 8,280 usable questions. Its licence is CC BY 4.0. Its dev questions set the chunk size, BM25's k1 and b, and trained and tuned the re-ranker.
+**Why** FinanceBench has 150 public questions. Tuning on them would have left nothing to test with.
+**Weak point, known beforehand** its questions were rewritten by a language model that saw the page, so they share many words with it. Milestone 7 showed how much this matters (decision 41).
+**Overlap** no page is in two splits, but 93 of the 224 dev reports also have test pages.
+
+## 38. Encode filings with 8-bit weights
+
+**Why** 101 chunks per second instead of 44. All 358 filings took 58 minutes on 4 cores.
+**Cost** on FinQA dev, recall@5 and recall@10 did not change. MRR changed by -0.006 [-0.015, 0.004].
+**Not in the command line yet** `hybridsearch index-filings` uses the published 32-bit encoder. The 8-bit one goes into the next release, with milestone 8.
+
+## 39. Spell out fiscal periods
+
+**What** "FY22" becomes "fiscal year 2022" and "Q2'2023" becomes "Q2 2023", in questions and in filings.
+**Why** analysts write "FY2018" as one word and filings write "2018". Without this, the most important word of a question matched nothing (bug diary 11).
+
+## 40. Only search the filings a question is about
+
+**What** if the question names a company, only its filings are searched. If it names years, only filings for the latest of them, when the company has one. If it names neither, everything is searched.
+**Why** a company repeats nearly the same sentences every year, and balance sheets of different companies look alike. The text of a passage cannot tell them apart. Search products do the same with metadata filters.
+**Effect** on the 50 test questions, recall@5 is 0.340 without a filter, 0.380 with the company and 0.510 with company and year.
+**Weak points** names are matched as written, so "JnJ" is not recognised and only the year is used. A wrong year hides the right filing completely: 2 of the 100 dev questions. Company and year come from the dataset's list, so your own PDFs would need such a list too.
+
+## 41. Split FinanceBench after the first run failed
+
+**What happened** the settings from FinQA were run once on FinanceBench and found 0.237 of the evidence pages in the top 5, against 0.989 on FinQA's test questions. That run is kept in `filing_retrieval_first_run.json`.
+**What was done** the failures of 17 companies were read, and their 100 questions became dev questions. The other 15 companies' 50 questions became the test, and were scored again only after every setting was fixed and committed.
+**Why by company** questions about the same filing are alike. A random split would leak.
+**Weak point** the 50 were not untouched. They were in the first run, and totals over all 150 were seen. Nobody read their failures or chose a setting by them. 50 questions also give wide intervals.
+
+## 42. No re-ranker for filings
+
+**Why** on the 100 dev questions, neither re-ranker changed recall@5 measurably: 0.015 [-0.034, 0.068] for the web-search model and -0.010 [-0.043, 0.019] for the one trained on FinQA. They add 236 ms and 87 ms.
+**The trap** on FinQA the trained one looked excellent, with a gain in MRR of 0.074 [0.055, 0.093]. It learned to match questions that share words with the page.
+**On the test questions** the web-search model gained 0.060 [0.000, 0.133]. The choice was made on dev and stays. It is worth another look when milestone 8 has better questions to search with.

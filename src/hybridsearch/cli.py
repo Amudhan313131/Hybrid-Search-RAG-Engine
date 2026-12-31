@@ -22,6 +22,7 @@ VECTOR_DIR = Path("artifacts/vectors")
 HNSW_DIR = Path("artifacts/hnsw")
 SERVICE_DIR = Path("artifacts/service")
 FILINGS_DIR = Path("data/filings")
+FINQA_DIR = Path("data/finqa")
 FILING_INDEX_DIR = Path("artifacts/filings")
 
 
@@ -136,6 +137,9 @@ def main() -> None:
     filings_download_parser.add_argument(
         "--all", action="store_true", help="all 360 filings (700 MB), not only the 84 needed"
     )
+    filings_download_parser.add_argument(
+        "--finqa", action="store_true", help="the pages and questions used for tuning (600 MB)"
+    )
     index_parser = commands.add_parser(
         "index-filings", help="make the filing index match a folder of PDFs"
     )
@@ -176,9 +180,12 @@ def main() -> None:
 
         print(fetch(args.service_dir, args.bundle_url))
     elif args.command == "download-filings":
-        from hybridsearch.rag.financebench import download
+        from hybridsearch.rag import financebench, t2ragbench
 
-        download(FILINGS_DIR, args.all)
+        if args.finqa:
+            t2ragbench.download(FINQA_DIR)
+        else:
+            financebench.download(FILINGS_DIR, args.all)
     elif args.command == "index-filings":
         index_filings(args)
     elif args.command == "search-filings":

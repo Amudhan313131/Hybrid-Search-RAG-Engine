@@ -4,7 +4,7 @@ The dataset includes the full text of each evidence page as its authors extracte
 independent reference for our own parser. It has no table structure, so it cannot show whether
 numbers are in the right column. Writes benchmarks/results/filings_coverage.json.
 
-Needs `hybridsearch download-filings` and `hybridsearch index-filings`.
+Needs `hybridsearch download-filings` and scripts/make_filing_models.py.
 """
 
 import json
@@ -14,9 +14,8 @@ from pathlib import Path
 
 import numpy as np
 import pypdfium2 as pdfium
+from filings_common import FILINGS, open_index
 
-from hybridsearch.cli import FILING_INDEX_DIR, FILINGS_DIR
-from hybridsearch.rag.filing_index import FilingConfig, FilingIndex
 from hybridsearch.rag.financebench import load_questions
 
 RESULTS = Path(__file__).parent / "results" / "filings_coverage.json"
@@ -45,8 +44,8 @@ def has_image(page: pdfium.PdfPage) -> bool:
 
 
 def main() -> None:
-    questions = load_questions(FILINGS_DIR)
-    index = FilingIndex(FILING_INDEX_DIR, encoder=None)
+    questions = load_questions(FILINGS)
+    index = open_index(FILINGS / "pdfs")
     chunks = defaultdict(list)
     for segment in index.segments:
         for chunk in segment.chunks:
@@ -72,18 +71,18 @@ def main() -> None:
         for e in evidence
     ]
     n_pages, unread = {}, []
-    for path in (FILINGS_DIR / "pdfs").glob("*.pdf"):
+    for path in (FILINGS / "pdfs").glob("*.pdf"):
         document = pdfium.PdfDocument(path)
         n_pages[path.stem] = len(document)
         unread += [document[p] for p in range(len(document)) if (path.stem, p) not in chunks]
     result = {
-        "chunk_tokens": FilingConfig().chunk_tokens,
+        "chunk_tokens": index.config.chunk_tokens,
         "filings": len(n_pages),
         "pages": sum(n_pages.values()),
         "pages_without_text": len(unread),
         "pages_without_text_that_have_an_image": sum(map(has_image, unread)),
         "chunks": sum(len(segment.chunks) for segment in index.segments),
-        "index_mb": sum(f.stat().st_size for f in FILING_INDEX_DIR.glob("*.npz")) / 1e6,
+        "index_mb": sum(f.stat().st_size for f in index.folder.glob("*.npz")) / 1e6,
         "questions": len(questions),
         "evidence_pages": len(pages),
         "evidence_pages_with_chunks": sum(key in chunks for key in pages),

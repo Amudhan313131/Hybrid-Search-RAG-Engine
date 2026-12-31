@@ -1,6 +1,7 @@
 # From a PDF table to an updated index, by hand
 
-Checked by tests in `tests/test_parse.py`, `tests/test_chunk.py` and `tests/test_filing_index.py`.
+Checked by tests in `tests/test_parse.py`, `tests/test_chunk.py`, `tests/test_filing_index.py` and
+`tests/test_filing_search.py`.
 
 ## 1. Positions become rows
 
@@ -48,7 +49,7 @@ Three filings with one chunk each. The document's name is searched too:
 | core | core debt | 2 | 0 |
 
 Search for "cash" with k1 = 1.2 and b = 0.75. BM25 needs three numbers about the whole collection,
-which are added up from the segments:
+which are counted again after every change:
 
 | | All three | After deleting bolt |
 |---|---|---|
@@ -63,5 +64,18 @@ For acme, K = 1.2 × (0.25 + 0.75 × 4 / 3) = 1.5, so its term part is 2 / (2 + 
 - After: 0.6931 × 0.5714 = **0.3961**
 
 Nothing in acme's file changed, but its score did, because "cash" became rarer. If the totals were
-stored instead of added up, a delete would have to correct them, and any slip would make the index
-drift away from a full rebuild.
+stored and corrected instead of counted again, any slip would make the index drift away from a full
+rebuild.
+
+## 4. Working out where to search
+
+Question: "What is 3M's FY2018 capital expenditure?"
+
+| Step | Result |
+|---|---|
+| Spell out the period | "What is 3M's fiscal year 2018 capital expenditure?" |
+| Companies named | 3M |
+| Years named | 2018 |
+| Filings searched | only `3M_2018_10K`, out of 358 |
+
+"Revenue growth from FY21 to FY22" picks the filing for 2022, because it also reports 2021.

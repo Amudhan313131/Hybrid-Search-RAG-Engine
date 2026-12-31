@@ -110,3 +110,30 @@ and `benchmarks/filings_updates.py`.
 **Not measured** whether numbers are in the right column. Tables on five evidence pages were compared
 with the printed page by eye. Every row matched, except that AMD's stacked column titles came out as
 separate lines.
+
+## Milestone 7: finding the right page (31 Dec 2026)
+
+358 filings, 432,289 chunks of up to 128 tokens. The score is the share of evidence pages found in the
+top 5 (recall@5). Brackets are 95% intervals that resample whole documents, because questions about
+the same filing are not independent. From `benchmarks/filing_retrieval.py`.
+
+| Finding | Evidence |
+|---|---|
+| **Headline: 0.510 [0.381, 0.655] recall@5** | 50 questions about 15 companies that nothing was tuned on. Recall@10 is 0.670 [0.535, 0.812]. |
+| **The first run failed.** | Settings from FinQA gave 0.237 [0.160, 0.323] on all 150 questions, but 0.989 [0.981, 0.995] on FinQA's own test questions. |
+| The fixes carry over to companies they were not made for. | On the same 50 questions, 0.270 [0.155, 0.386] more than the first run's best system. |
+| **Finding the filing mattered most.** | Test recall@5: 0.340 searching everything, 0.380 with the right company, 0.510 with company and year. |
+| Fusion does not beat vectors alone at 5 pages. | Test: vectors 0.550, fused 0.510, difference 0.040 [-0.047, 0.135]. BM25 alone is clearly worse, at 0.270. On FinQA it is the other way round: BM25 0.949, vectors 0.923. |
+| Re-ranking has no measurable benefit on dev. | See decision 42. Training on FinQA helped a lot on FinQA and not here. |
+| Chunk size hardly matters on FinanceBench. | 84 filings, test: 0.530 at 128 and at 256 tokens, 0.460 at 512 (difference -0.070 [-0.167, 0.016]). |
+| The title hardly matters once filings are filtered. | 84 filings, test: 0.530 with and without. On FinQA, without a filter, MRR drops from 0.838 to 0.657. |
+| **What is left is finding the page.** | Of 59 dev questions with a page missing, 45 have the right filing in the top 5 but no right page. In 5 the filing is not in the top 5, in 2 it was filtered out, and 7 found some of their pages. |
+| Questions rarely name the table they need. | Of 8 failures with the right filing but the wrong page that were read by hand, 6 needed the income statement, for questions such as "does Boeing have an improving gross margin". |
+
+**Idea for milestone 8** let a language model rewrite the question before searching ("gross margin"
+to "consolidated statements of operations, revenue, cost of sales"). The language model could also be
+given whole pages instead of chunks, because chunks of 128 tokens rarely hold a full table: only 35
+of 189 evidence texts have 90% of their words in one chunk.
+
+**Rechecked** with the changed index: every evidence page still has chunks, and changing filings one
+by one still equals a full rebuild on all 150 questions, for BM25 and for vectors.

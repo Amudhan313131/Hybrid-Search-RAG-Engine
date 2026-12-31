@@ -100,7 +100,28 @@ def load_test() -> None:
     save(figure, "load_test.svg")
 
 
+def filing_retrieval() -> None:
+    test = json.loads((RESULTS / "filing_retrieval.json").read_text())["financebench"]["test"]
+    names = (
+        ("fused, any filing", "Search all 358 filings"),
+        ("fused, any year", "Only the company in the question"),
+        ("fused", "Only that company and year"),
+    )
+    figure, axis = new_chart("Finding the right page (FinanceBench, 95% intervals)", (8, 2.9))
+    for row, (key, _) in enumerate(reversed(names)):
+        mean, low, high = test["systems"][key]["recall@5"]
+        axis.barh(row, mean, height=0.55, color=BLUE)
+        axis.plot([low, high], [row, row], color=INK, linewidth=1.5)
+        axis.text(high + 0.01, row, f"{mean:.3f}", va="center", color=INK)
+    axis.set_yticks(range(len(names)), [label for _, label in reversed(names)], color=INK)
+    axis.set_xlim(0, 0.8)
+    axis.set_xlabel("Recall@5, 50 questions about 15 companies", color=MUTED)
+    axis.grid(True, axis="x", color=GRID, linewidth=0.8)
+    save(figure, "filing_retrieval.svg")
+
+
 if __name__ == "__main__":
+    filing_retrieval()
     hnsw_curve()
     ablation()
     load_test()

@@ -3,12 +3,15 @@
 Product search with BM25, HNSW and a learned re-ranker, followed by cited question answering over
 financial filings. The indexes are written from scratch.
 
-**Status: milestone 6 of 10.** Product search is finished: BM25 and vector search are fused, a trained
+**Status: milestone 7 of 10.** Product search is finished: BM25 and vector search are fused, a trained
 re-ranker reorders the top 50, and an API serves the result. For the filings, PDFs are parsed,
-chunked and searchable. Measuring that search is next, then cited answers.
+chunked and searched, and that search is measured. Answers with citations are next.
 
-**Headline:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
+**Headline, products:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
 unseen test queries. The files the service runs score 0.348.
+
+**Headline, filings:** 0.510 [0.381, 0.655] of the pages that hold the answer are in the top 5,
+searching 358 company filings for 50 test questions. The first version found 0.240 of them.
 
 ## Run it
 
@@ -127,13 +130,13 @@ ef_construction = 200), 2,000 dev queries. Reproduce with `uv run python benchma
 Single process, Intel Xeon at 2.10 GHz. Query times cover 500 dev queries, scoring and top 10 only,
 with no server.
 
-## Filings: from PDF to searchable chunks
+## Filings: finding the page with the answer
 
 ```bash
 uv sync --extra filings
 uv run hybridsearch download-filings
 uv run hybridsearch index-filings
-uv run hybridsearch search-filings "3M 2018 purchases of property, plant and equipment"
+uv run hybridsearch search-filings "What was 3M's capital expenditure in FY2018?"
 ```
 
 The first run downloads 84 company filings (12,013 pages) and takes about 20 minutes to index them on
@@ -146,14 +149,47 @@ The first run downloads 84 company filings (12,013 pages) and takes about 20 min
 - **Updates are exact.** After deleting, replacing and re-adding filings, all 150 questions return the
   same top 100 with the same scores as an index built from scratch.
 
-How it works: [from a PDF table to an updated index, by hand](docs/filings-trace.md).
+- **Only the right filings are searched.** A company repeats nearly the same sentences every year, so
+  the search first picks filings by the company and year in the question.
+
+![Recall@5 with and without choosing filings first](benchmarks/results/filing_retrieval.svg)
+
+Recall@k is the share of evidence pages in the top k. Brackets are 95% intervals that resample whole
+documents.
+
+| Test questions | FinanceBench, recall@5 | FinanceBench, recall@10 | FinQA, recall@5 |
+|---|---|---|---|
+| BM25 | 0.270 [0.170, 0.391] | 0.380 [0.275, 0.511] | 0.949 [0.933, 0.965] |
+| Vectors | 0.550 [0.367, 0.729] | 0.660 [0.461, 0.848] | 0.923 [0.904, 0.942] |
+| **BM25 + vectors (used)** | **0.510 [0.381, 0.655]** | 0.670 [0.535, 0.812] | 0.960 [0.946, 0.973] |
+| The same + web-search re-ranker | 0.570 [0.472, 0.683] | 0.700 [0.576, 0.833] | 0.970 [0.957, 0.982] |
+| The same + re-ranker trained on FinQA | 0.550 [0.442, 0.679] | 0.680 [0.532, 0.833] | 0.977 [0.967, 0.988] |
+
+FinanceBench: 50 questions about 15 companies, over 358 filings. FinQA (from
+[T²-RAGBench](https://huggingface.co/datasets/G4KMU/t2-ragbench)): 1,146 questions over 2,789 pages.
+With 50 questions, only BM25 is clearly different from the row in bold.
+
+- **Settings were tuned on FinQA first, and that failed.** They found 0.989 of the pages there and
+  0.237 on all of FinanceBench. FinQA's questions share words with the page, real questions do not.
+- **So FinanceBench was split by company.** 100 questions were used to find and fix the problems. The
+  other 50 were scored again only after the settings were fixed. They were part of the failed first
+  run, but nobody read them or tuned on them.
+- **Re-ranking is left out**, because it did not help on the 100 dev questions.
+- **What still goes wrong** is mostly the page, not the filing. A question about gross margin needs
+  the income statement but does not say so.
+
+Reproduce with `uv run python benchmarks/filing_retrieval.py`. It first needs the steps under
+[Build everything yourself](#build-everything-yourself). How it works:
+[from a PDF table to an updated index, by hand](docs/filings-trace.md).
 
 ## Known limits
 
 - Scanned pages are not read. In 84 filings that is 40 pages, all of them exhibits.
 - When a table's column titles are stacked over several lines, they can be listed above the table
   instead of over their columns.
-- Only a third of the top 10 has a label, so true quality is not known.
+- For filings, a company is only recognised by its usual name, not by "JnJ". A wrong year in the
+  question hides the right filing.
+- For products, only a third of the top 10 has a label, so true quality is not known.
 - US English products only.
 - The service was not tested on ARM, or on older CPUs without VNNI instructions, where 8-bit models
   can lose more accuracy.
@@ -184,6 +220,24 @@ Then serve your own build without Docker:
 uv run hybridsearch serve --bundle-url "file://$PWD/artifacts/release/search-v1"
 ```
 
+The filings benchmark needs another 4 GB. Training its re-ranker took 36 minutes and indexing all
+filings about an hour.
+
+```bash
+uv sync --extra encoder --extra service --extra filings
+uv run hybridsearch fetch
+uv run hybridsearch download-filings
+uv run hybridsearch download-filings --all
+uv run hybridsearch download-filings --finqa
+uv run python scripts/make_filing_models.py
+uv run python benchmarks/tune_filing_search.py
+uv run python benchmarks/train_filing_reranker.py --bf16
+uv run python scripts/make_filing_models.py
+uv run python benchmarks/tune_filing_reranker.py
+uv run python benchmarks/tune_filing_scope.py
+uv run python benchmarks/filing_retrieval.py
+```
+
 Redraw the charts from the saved results with `uv run python benchmarks/charts.py`. Run the tests
 with `uv run pytest`.
 
@@ -199,4 +253,7 @@ with `uv run pytest`.
 - [Fusion and re-ranking by hand](docs/fusion-trace.md)
 - [From a PDF table to an updated index, by hand](docs/filings-trace.md)
 
-Data: [Shopping Queries Dataset](https://github.com/amazon-science/esci-data) (Apache-2.0).
+Data: [Shopping Queries Dataset](https://github.com/amazon-science/esci-data) (Apache-2.0),
+[FinanceBench](https://github.com/patronus-ai/financebench) (CC BY-NC 4.0) and
+[T²-RAGBench](https://huggingface.co/datasets/G4KMU/t2-ragbench) (CC BY 4.0). None of it is
+stored in this repository.
