@@ -21,6 +21,7 @@ from hybridsearch.rag.llm import LanguageModel, Reply
 from hybridsearch.rag.rewrite import search_with
 from hybridsearch.rag.search import FilingSearch
 
+PROMPT_VERSION = 2  # goes up with every change to SYSTEM, so results say which one they used
 SYSTEM = """\
 You answer questions about company filings, using only the numbered sources you are given.
 
@@ -31,6 +32,11 @@ are sure of it.
 "working".
 - Set "answerable" to false if the sources do not contain what is needed, and leave "answer" and \
 "citations" empty. A wrong answer is worse than none.
+- That includes sources which only cover part of what is asked, such as one quarter instead of \
+the year, or one segment instead of the company. Do not answer a narrower question instead.
+- If the question asks for a judgement, such as whether something is healthy, improving or \
+capital intensive, begin with a clear yes or no. Then give the figure and the yardstick you \
+used. A common one, such as a quick ratio of 1, is fine, even if no source mentions it.
 - Support every fact and every figure you use with a citation: the number of the source, and a \
 quote copied from it exactly, character by character. Keep a quote short, usually one sentence \
 or one table row. Never join separate places with "...", use two citations.

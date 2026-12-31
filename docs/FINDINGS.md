@@ -137,3 +137,25 @@ of 189 evidence texts have 90% of their words in one chunk.
 
 **Rechecked** with the changed index: every evidence page still has chunks, and changing filings one
 by one still equals a full rebuild on all 150 questions, for BM25 and for vectors.
+
+## Milestone 8: answers on the dev questions (first prompt, 31 Dec 2026)
+
+100 answerable questions, answered by Claude Haiku 5.5 and graded by Claude Sonnet 5.6. The settings
+were compared on these questions, so none of this is a headline number. The judge is not yet checked.
+
+| Setting | Correct | Wrong | No answer | All evidence pages given |
+|---|---|---|---|---|
+| Question as written, 10 pages | 68 | 8 | 24 | 52 |
+| Question as written, 20 pages | 77 | 11 | 12 | 68 |
+| Rewritten searches, 10 pages | 75 | 14 | 11 | 75 |
+| Rewritten searches, 20 pages | 79 | 17 | 4 | 87 |
+
+| Finding | Evidence |
+|---|---|
+| **More pages give more correct answers.** | 20 against 10 pages: 0.09 [0.024, 0.159] more correct, 0.03 [-0.011, 0.070] more wrong. |
+| **Rewriting finds more pages, but the answers are not measurably better.** | At 20 pages: 0.02 [-0.036, 0.072] more correct, 0.06 [0.000, 0.125] more wrong. |
+| **It rescues harder questions, and does not measurably confuse the model.** | On the 67 questions with all evidence in both runs, 60 were right with and without rewriting, and 5 against 6 were wrong. On the 20 that only rewriting gave the evidence for, wrong answers went from 2 to 7, right ones from 9 to 13, and unanswered ones from 9 to 0. |
+| Accuracy given the evidence is misleading here. | It falls from 0.96 (question as written, 10 pages) to 0.84 (rewritten, 20 pages) mostly because harder questions join: of the 36 new ones, 26 are right. The first 52 go from 50 right to 48. |
+| **Some "wrong" answers agree with the filing.** | Checked on the page for five questions. One reference says Pfizer is spinning off Upjohn in 2023, which the filing says was completed in November 2020. |
+| The citation check catches single digits. | One quote had an operating profit of 11,164. The page says 11,162, and the quote was rejected. |
+| All 15 questions without an answer were refused, in every run. | 5 each on companies, periods and things that are not disclosed. |

@@ -32,7 +32,7 @@ from hybridsearch.evaluation.cached_model import CachedModel
 from hybridsearch.evaluation.judge import is_correct, is_faithful
 from hybridsearch.evaluation.pages import mean_with_ci
 from hybridsearch.onnx_models import OnnxPassageEncoder
-from hybridsearch.rag.answer import SYSTEM, Answer, Answerer, build_prompt
+from hybridsearch.rag.answer import PROMPT_VERSION, SYSTEM, Answer, Answerer, build_prompt
 from hybridsearch.rag.claude import ANSWER_MODEL, PRICES, Claude
 from hybridsearch.rag.financebench import (
     Question,
@@ -200,6 +200,7 @@ def main() -> None:
 
     summary = {
         "answers_by": model.name,
+        "prompt_version": PROMPT_VERSION,
         "pages": args.pages,
         "searches_by": rewriter.name if args.rewrite else None,
         "judge": judge.name,
@@ -215,6 +216,7 @@ def main() -> None:
     }
     name = f"answers_{args.split}_{args.model}_{args.effort}_{args.pages}"
     name += "_rewrite" if args.rewrite else ""
+    name += f"_v{PROMPT_VERSION}"
     (RESULTS / f"{name}.json").write_text(json.dumps(summary, indent=2) + "\n")
     ANSWERS.mkdir(parents=True, exist_ok=True)
     details = [

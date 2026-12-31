@@ -330,3 +330,22 @@ Labelling a sample of the unlabelled results by hand would settle it.
 
 **What** `answers.py --rewrite` lets the model write one to three searches in the words a filing uses, and merges their results by rank. The company and year still come from the question.
 **Not the default** because finding more pages is only half of it. Whether the answers improve has to be measured with the same questions first.
+
+## 52. Two rules added to the prompt after reading the wrong dev answers
+
+**What was read** all 50 wrong answers of the four dev runs, 25 different questions. No wrong answer clearly used a page of the wrong company or year when the question named one.
+**Rule 1** do not answer a narrower question. With only a fourth quarter, or only one segment, the model answered about that instead of abstaining.
+**Rule 2** give a clear yes or no when asked for a judgement. The model found the right quick ratio of 0.54, then said the sources give no benchmark for "healthy". That followed from the rule to use only the sources, so common yardsticks are now allowed.
+**Not done** the dataset calculates a quick ratio as current assets without inventories, divided by current liabilities. The model uses cash, securities and receivables, which is as common. Telling it which formula to use would raise the score without making the system better.
+**Weak point** both rules come from dev questions, so their effect on dev is optimistic. Only the test questions can show it.
+
+## 53. A wrong answer costs two points, a correct one earns one
+
+**Why** choosing by correct answers alone rewards guessing. Rewritten searches with 20 pages had the most correct answers on dev, 79, and also the most wrong ones, 17.
+**What it means** answering is only worth it if it is right more than two times out of three.
+**Fixed before the next run** plain and rewritten searches, both with 20 pages and the new prompt, are compared on dev by this score. Rewriting is chosen only if its score is higher. Then the test questions are asked once.
+
+## 54. A person labels the test answers, not the dev answers
+
+**Why** the wrong dev answers were read together with the judge's reasons, so labels for them would no longer be independent. The labels also check the judge on the same answers that the reported number comes from.
+**Limit** the labels are made after the test run and change no setting.

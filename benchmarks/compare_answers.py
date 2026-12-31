@@ -19,7 +19,7 @@ from hybridsearch.evaluation.pages import mean_with_ci
 from hybridsearch.rag.financebench import Question, download_questions, load_questions
 
 
-def paired(first: list[bool], second: list[bool], questions: list[Question]) -> dict[str, Any]:
+def paired(first: list[float], second: list[float], questions: list[Question]) -> dict[str, Any]:
     a, b = np.array(first, dtype=float), np.array(second, dtype=float)
     return {
         "questions": len(a),
@@ -58,6 +58,8 @@ def main() -> None:
         "answered": compare(lambda r: r["answered"]),
         "correct": compare(lambda r: r["correct"]),
         "answered_wrongly": compare(lambda r: r["answered"] and not r["correct"]),
+        # A wrong figure does more harm than no answer, so it costs two points (decision 53).
+        "score": compare(lambda r: r["correct"] - 2 * (r["answered"] and not r["correct"])),
         # Same evidence in front of the model, so a loss here means the extra pages distracted it.
         "correct_if_both_had_the_evidence": compare(
             lambda r: r["correct"], lambda a, b: a["evidence_given"] and b["evidence_given"]
