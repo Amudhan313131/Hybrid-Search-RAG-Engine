@@ -139,7 +139,7 @@ uv run hybridsearch index-filings
 uv run hybridsearch search-filings "What was 3M's capital expenditure in FY2018?"
 ```
 
-The first run downloads 84 company filings (12,013 pages) and takes about 20 minutes to index them on
+The first run downloads 84 company filings (12,013 pages) and takes about 24 minutes to index them on
 4 cores. After that, `index-filings` only touches PDFs that were added, changed or removed.
 
 - **Tables keep their structure.** A row is stored as `Net income | $5,363 | $4,869`, and a table that
