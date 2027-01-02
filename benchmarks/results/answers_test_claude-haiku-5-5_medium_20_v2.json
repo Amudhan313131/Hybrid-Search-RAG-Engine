@@ -1,0 +1,448 @@
+{
+  "answers_by": "claude-haiku-5-5, effort medium",
+  "prompt_version": 2,
+  "pages": 20,
+  "searches_by": null,
+  "judge": "claude-sonnet-5-6, effort low",
+  "questions": 50,
+  "evidence_given": [
+    0.78,
+    0.6458165322580646,
+    0.9230769230769231
+  ],
+  "answered": [
+    0.78,
+    0.6378918495297806,
+    0.9487499999999998
+  ],
+  "correct": [
+    0.64,
+    0.4714075630252101,
+    0.8478260869565217
+  ],
+  "correct_if_answered": [
+    0.8205128205128205,
+    0.6923076923076923,
+    0.9411764705882353
+  ],
+  "correct_if_evidence_given": [
+    0.7435897435897436,
+    0.5555555555555556,
+    0.9333333333333333
+  ],
+  "faithful_if_answered": [
+    0.9487179487179487,
+    0.8717948717948718,
+    1.0
+  ],
+  "cites_evidence_if_answered": [
+    0.8205128205128205,
+    0.6842105263157895,
+    0.9444444444444444
+  ],
+  "citations": 89,
+  "citations_found_on_page": 1.0,
+  "unanswerable": {
+    "questions": {
+      "company": 5,
+      "period": 5,
+      "not disclosed": 5
+    },
+    "abstained": {
+      "company": 5,
+      "period": 5,
+      "not disclosed": 5
+    }
+  },
+  "reasons_for_no_answer": {
+    "the model found no answer in the sources": 11
+  },
+  "cost_usd_per_question": 0.0032052569230769236,
+  "input_tokens": 29019.33846153846,
+  "output_tokens": 606.6461538461539,
+  "model_seconds": {
+    "p50": 3.021651,
+    "p95": 7.168480999999999
+  },
+  "rewriting_seconds_p50": null,
+  "rows": [
+    {
+      "id": "financebench_id_04735",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_07507",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_03856",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00438",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00591",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_01319",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00540",
+      "answered": true,
+      "evidence_given": true,
+      "correct": false,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_10420",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00476",
+      "answered": false,
+      "evidence_given": true,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_01028",
+      "answered": true,
+      "evidence_given": false,
+      "correct": false,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00723",
+      "answered": false,
+      "evidence_given": false,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_00720",
+      "answered": false,
+      "evidence_given": false,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_01351",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_01964",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_01981",
+      "answered": false,
+      "evidence_given": false,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_04660",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_03838",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_07661",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_03473",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": false
+    },
+    {
+      "id": "financebench_id_09724",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_06272",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_04209",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_05915",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00790",
+      "answered": false,
+      "evidence_given": false,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_01107",
+      "answered": true,
+      "evidence_given": false,
+      "correct": false,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_01244",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00839",
+      "answered": true,
+      "evidence_given": false,
+      "correct": true,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00822",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00299",
+      "answered": true,
+      "evidence_given": true,
+      "correct": false,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_02119",
+      "answered": true,
+      "evidence_given": false,
+      "correct": false,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00206",
+      "answered": false,
+      "evidence_given": false,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_00394",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_02049",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": false
+    },
+    {
+      "id": "financebench_id_04412",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_03031",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_03718",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_04700",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00552",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_04458",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_03282",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00080",
+      "answered": true,
+      "evidence_given": true,
+      "correct": false,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00746",
+      "answered": false,
+      "evidence_given": true,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_00521",
+      "answered": false,
+      "evidence_given": true,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_00601",
+      "answered": true,
+      "evidence_given": true,
+      "correct": false,
+      "cites_evidence": false,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_00603",
+      "answered": false,
+      "evidence_given": true,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_00605",
+      "answered": false,
+      "evidence_given": true,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_00606",
+      "answered": false,
+      "evidence_given": true,
+      "correct": false
+    },
+    {
+      "id": "financebench_id_06247",
+      "answered": true,
+      "evidence_given": false,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_04784",
+      "answered": true,
+      "evidence_given": true,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    },
+    {
+      "id": "financebench_id_06741",
+      "answered": true,
+      "evidence_given": false,
+      "correct": true,
+      "cites_evidence": true,
+      "faithful": true
+    }
+  ]
+}

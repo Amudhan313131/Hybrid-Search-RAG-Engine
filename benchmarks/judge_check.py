@@ -55,6 +55,7 @@ def main() -> None:
         "correct_by_judge": sum(judge for judge, _ in pairs) / len(pairs),
         "correct_by_person": sum(person for _, person in pairs) / len(pairs),
         "answers": args.answers.stem,
+        "labels_by_id": {i: {"judge": judged[i], "person": y == "y"} for i, y in labels.items()},
     }
     (RESULTS / "judge_check.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))

@@ -355,3 +355,14 @@ Labelling a sample of the unlabelled results by hand would settle it.
 **Result** with the new prompt, plain search has 77 correct and 10 wrong dev answers, a score of 0.57. Rewritten searches have 80 correct and 12 wrong, a score of 0.56. By the rule fixed in decision 53, plain search is used.
 **How close it is** one point in 100 questions is chance. With equal scores, plain search is still the better choice, because it needs one request less and about a second less.
 **Kept** rewriting stays in the code as an option of the benchmark. It finds more pages, 0.87 against 0.68 of the questions have all their evidence, so a model that uses them better could change the result.
+
+## 56. The hand labels are used as first given
+
+**What** the author labelled the 39 answers of the test run in one pass, without seeing the judge's verdicts. Two labels do not fit the text (see the findings). They stay, and count against the agreement.
+**Why not correct them** the slips were found by comparing with the judge. Correcting only those would raise the agreement by construction. A second person labelling everything would be the proper way.
+**What it means** the reported accuracy is the judge's, and the share by hand labels is given next to it.
+
+## 57. Nothing is changed because of the test result
+
+**Why** the test questions were asked once, after decision 55. Six questions were refused although their pages were given, and some of that looks fixable with another rule in the prompt. Adding the rule and asking again would turn the test questions into tuning questions.
+**Instead** the causes are listed in the findings as known limits.

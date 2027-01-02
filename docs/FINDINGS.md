@@ -171,3 +171,63 @@ wrong ones, per question (decision 53).
 The two rules helped rewriting most: 5 fewer wrong answers and 1 more correct one. Both prompts were
 judged on the questions the rules came from, so this is optimistic. All 15 questions without an answer
 were refused again.
+
+## Milestone 8: the test questions, asked once (2 Jan 2027)
+
+50 questions about companies that were never used for tuning. Searched as written, 20 pages, second prompt.
+Intervals resample whole documents.
+
+| Measure | Result |
+|---|---|
+| **Correct, of all questions** | **0.64 [0.471, 0.848]**: 32 correct, 7 wrong, 11 not answered |
+| Correct, of the 39 answered | 0.821 [0.692, 0.941] |
+| All evidence pages among the 20 given | 0.78 [0.646, 0.923] |
+| Every statement supported by the cited pages | 0.949 [0.872, 1.000] of answers |
+| Cites a page that the dataset lists as evidence | 0.821 [0.684, 0.944] of answers |
+| Quotes found word for word on the cited page | 89 of 89 |
+| Questions without an answer that were refused | 15 of 15 |
+| Cost per question | $0.0032 |
+| Time of the language model | p50 3.0 s, p95 7.2 s |
+
+**The score is lower than on dev** (0.64 against 0.77), and by the rule of decision 53 it is 0.36
+against 0.57. The interval is wide, so part of this can be chance. More questions were refused, 0.22 against
+0.13. On dev, 1 of the 68 questions with all evidence was refused. On test, 6 of 39 were.
+
+**The 11 questions that were not answered**
+
+| Cause | Questions |
+|---|---|
+| Evidence not among the 20 pages | 5. Three of them ask whether a margin is a useful measure for a bank or a card company. |
+| The question's year is not the company's | 3, all about Ulta Beauty. The question says FY2023 for the year that ended in January 2023, which the company calls fiscal 2022. For one of them the model had worked out the right share, 36.5%, and then refused it as the wrong year. |
+| The right answer is "none" | 3. The model saw a form that lists no debt securities, or no spending on acquisitions, and said that the sources have no answer. |
+
+**The 7 wrong answers**
+
+| Cause | Questions |
+|---|---|
+| The reference does not match the filing | 1. PayPal's balance sheet has current assets of 57,517 and current liabilities of 45,101, so 12.4 billion as answered. The reference says 1.6 billion. |
+| Another reading of the question | 3. JPMorgan's value per share is 82.31 by book value and 66.56 by tangible book value, and the filing prints both. Its "Corporate segment" is listed apart from its four "business segments". AES's inventory turnover is 12 with average inventory and 9.5 with the year-end figure; the answer led with 12 and also gave 9.5. |
+| The question names no company | 1. The answer picked Amcor and said so. The reference is about Ulta Beauty. |
+| Incomplete, and evidence was missing | 2 |
+
+All seven count as wrong in the score.
+
+**The judge against a person.** The author labelled the same 39 answers in one pass.
+
+| Measure | Result |
+|---|---|
+| Same verdict | 33 of 39, 0.846 |
+| Cohen's kappa | 0.41 |
+| Judge said correct, person said wrong | 2 |
+| Judge said wrong, person said correct | 4 |
+| Correct by the judge, by the person | 32 and 34 of 39 |
+
+Agreement looks high because most answers are correct. Kappa removes what chance would give, and 0.41 is
+only moderate. Two of the six differences look like slips of the person: an answer with the same figure as the
+reference was labelled wrong, and an answer about another company was labelled correct. They were not changed
+(decision 56). The judge is the stricter of the two, so it does not seem to flatter the system. With 39
+labels from one person, more than that cannot be said.
+
+**Faithful is not the same as correct.** All 7 wrong answers were fully supported by the pages they cite. Two
+correct answers were marked unfaithful: one gave 1.43% where 1,248 / 87,583 is 1.42%, and one
+explained what value at risk means, which the page does not.

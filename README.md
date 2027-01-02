@@ -3,15 +3,17 @@
 Product search with BM25, HNSW and a learned re-ranker, followed by cited question answering over
 financial filings. The indexes are written from scratch.
 
-**Status: milestone 7 of 10.** Product search is finished: BM25 and vector search are fused, a trained
+**Status: milestone 8 of 10.** Product search is finished: BM25 and vector search are fused, a trained
 re-ranker reorders the top 50, and an API serves the result. For the filings, PDFs are parsed,
-chunked and searched, and that search is measured. Answers with citations are next.
+chunked and searched, and a language model answers from the pages found, with quotes that are checked
+against the page. A failure analysis and a demo page are next.
 
 **Headline, products:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
 unseen test queries. The files the service runs score 0.348.
 
-**Headline, filings:** 0.510 [0.381, 0.655] of the pages that hold the answer are in the top 5,
-searching 358 company filings for 50 test questions. The first version found 0.240 of them.
+**Headline, filings:** 0.64 [0.47, 0.85] of 50 test questions about 358 company filings are answered
+correctly, 0.14 wrongly, and the rest are not answered. All 15 questions that the filings cannot answer were
+refused.
 
 ## Run it
 
@@ -27,6 +29,18 @@ curl "localhost:8000/search?q=red+running+shoes&k=5"
 
 `k` is the number of results, up to 100. Add `rerank=false` for faster, less accurate results. The
 API's own documentation is at `localhost:8000/docs`.
+
+To ask questions about the filings, put an Anthropic API key in a file called `.env`, as
+`ANTHROPIC_API_KEY=...`, and start the service again. It downloads another 0.4 GB once. Each question costs
+about $0.003.
+
+```bash
+curl localhost:8000/ask -H "content-type: application/json" \
+  -d '{"question": "What was the FY2018 capital expenditure for 3M?"}'
+```
+
+The reply has the answer, and for every citation the filing, the page and the quoted words. `answer` is
+`null` if the filings do not support one.
 
 ## How a search works
 
@@ -182,7 +196,39 @@ Reproduce with `uv run python benchmarks/filing_retrieval.py`. It first needs th
 [Build everything yourself](#build-everything-yourself). How it works:
 [from a PDF table to an updated index, by hand](docs/filings-trace.md).
 
+## Filings: answering with citations
+
+Claude Haiku 5.5 reads the 20 best pages and has to quote them. Code checks that every quote is on its page,
+and an answer without a valid quote is not given. Claude Sonnet 5.6 grades the answers.
+
+| 50 test questions, asked once | |
+|---|---|
+| **Correct** | **0.64 [0.471, 0.848]** (32 correct, 7 wrong, 11 not answered) |
+| Correct, of those answered | 0.821 [0.692, 0.941] |
+| Every statement supported by the cited pages | 0.949 [0.872, 1.000] of answers |
+| Cites a page that the dataset lists as evidence | 0.821 [0.684, 0.944] of answers |
+| Questions without an answer that were refused | 15 of 15 |
+| Cost per question | $0.0032 |
+| Time of the language model | p50 3.0 s, p95 7.2 s |
+
+- **The grades are checked.** I labelled the same 39 answers without seeing the judge's verdicts. We agreed
+  on 33, a Cohen's kappa of 0.41, which is moderate. The judge accepted 32 and I accepted 34.
+- **Dev was better**, 0.77 on 100 questions. The setting was chosen there, and the test score is the one to
+  trust.
+- **Most refusals are not the search's fault.** In 6 of the 11, the right pages were given. Three questions use
+  another name for the fiscal year than the company does, and for three the right answer was "none".
+- **Rewriting the question with the model first** found more pages (0.87 against 0.68 of dev questions had all
+  their evidence), but the answers scored no better, so it is not used.
+
+Each wrong answer is explained in the [findings](docs/FINDINGS.md). Reproduce with
+`uv run --env-file .env python benchmarks/answers.py test --pages 20 --faithful`. Answering
+costs about $0.21, and grading is extra.
+
 ## Known limits
+
+- Questions whose right answer is "none" are often refused, and so are questions that name a fiscal year
+  differently from the company.
+- The answers were graded by one model and checked by one person.
 
 - Scanned pages are not read. In 84 filings that is 40 pages, all of them exhibits.
 - When a table's column titles are stacked over several lines, they can be listed above the table
