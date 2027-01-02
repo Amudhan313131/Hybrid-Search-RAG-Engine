@@ -3,10 +3,12 @@
 Product search with BM25, HNSW and a learned re-ranker, followed by cited question answering over
 financial filings. The indexes are written from scratch.
 
-**Status: milestone 8 of 10.** Product search is finished: BM25 and vector search are fused, a trained
+**Status: milestone 9 of 10.** Product search is finished: BM25 and vector search are fused, a trained
 re-ranker reorders the top 50, and an API serves the result. For the filings, PDFs are parsed,
 chunked and searched, and a language model answers from the pages found, with quotes that are checked
-against the page. A failure analysis and a demo page are next.
+against the page. The write-up is being finished, and a demo page is next.
+
+New here? Start with [where it fails, and why](docs/FAILURES.md).
 
 **Headline, products:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
 unseen test queries. The files the service runs score 0.348.
@@ -22,6 +24,8 @@ Needs Docker, 5 GB of disk for the indexes and 1 GB for the image. The first sta
 ```bash
 docker compose up
 ```
+
+After a `git pull`, use `docker compose up --build`. Docker otherwise keeps running the old version.
 
 ```bash
 curl "localhost:8000/search?q=red+running+shoes&k=5"
@@ -42,17 +46,36 @@ curl localhost:8000/ask -H "content-type: application/json" \
 The reply has the answer, and for every citation the filing, the page and the quoted words. `answer` is
 `null` if the filings do not support one.
 
-## How a search works
+## Architecture
 
 ```mermaid
-flowchart LR
-    Q[Query] --> B["BM25<br/>top 1,000"]
-    Q --> E["Encoder<br/>bge-small"] --> H["HNSW<br/>top 1,000"]
-    B --> F["Fuse scores<br/>0.6 and 0.4"]
-    H --> F
-    F --> R["Re-rank the top 50<br/>trained cross-encoder"]
-    R --> A[Results]
+flowchart TB
+    subgraph products["Products: /search"]
+        direction TB
+        Q["Query"] --> B["BM25<br/>top 1,000"]
+        Q --> E["Encoder<br/>bge-small"] --> H["HNSW<br/>top 1,000"]
+        PI[("1.2 million products<br/>inverted index, HNSW graph")] -.-> B
+        PI -.-> H
+        B --> F["Fuse scores<br/>0.6 and 0.4"]
+        H --> F
+        F --> R["Re-rank the top 50<br/>trained cross-encoder"] --> A["Ranked products"]
+    end
+    subgraph filings["Filings: /ask"]
+        direction TB
+        U["Question"] --> S["Pick filings by<br/>company and year"] --> X["BM25 and vectors<br/>20 best pages"]
+        DI[("358 PDFs, parsed<br/>chunks with page numbers")] -.-> X
+        X --> L["Language model<br/>answers and quotes"] --> C{"Is a quote<br/>on its page?"}
+        C -- yes --> G["Answer with<br/>citations"]
+        C -- no --> N["No answer"]
+        L -- not in the pages --> N
+    end
 ```
+
+One FastAPI service in one container answers both. The indexes are built beforehand, published as GitHub
+releases, and checked against checksums in this repository when they are downloaded.
+
+The inverted index, BM25, HNSW, fusion, PDF table parsing and citation check are this project's own code.
+The encoder, the re-ranker's base model and the language model are not.
 
 ## Latency under load
 
@@ -226,6 +249,8 @@ costs about $0.21, and grading is extra.
 
 ## Known limits
 
+The [failure analysis](docs/FAILURES.md) counts these and shows examples.
+
 - Questions whose right answer is "none" are often refused, and so are questions that name a fiscal year
   differently from the company.
 - The answers were graded by one model and checked by one person.
@@ -235,6 +260,8 @@ costs about $0.21, and grading is extra.
   instead of over their columns.
 - For filings, a company is only recognised by its usual name, not by "JnJ". A wrong year in the
   question hides the right filing.
+- Product search does not correct spelling, and reads limits such as "under 5 dollars" or "without" as
+  ordinary words.
 - For products, only a third of the top 10 has a label, so true quality is not known.
 - US English products only.
 - The service was not tested on ARM, or on older CPUs without VNNI instructions, where 8-bit models
@@ -293,6 +320,7 @@ with `uv run pytest`.
 - [Decision log](docs/DECISIONS.md)
 - [Findings log](docs/FINDINGS.md)
 - [Bug diary](docs/BUG_DIARY.md)
+- [Where it fails, and why](docs/FAILURES.md)
 - [BM25 by hand](docs/bm25-trace.md)
 - [nDCG by hand](docs/ndcg-trace.md)
 - [HNSW by hand](docs/hnsw-trace.md)

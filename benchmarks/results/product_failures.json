@@ -1,0 +1,188 @@
+{
+  "dev_queries": 2000,
+  "queries_with_an_exact_product": 2000,
+  "lost_at": {
+    "an Exact product is in the top 10": 1484,
+    "found, but too low to be re-ranked": 58,
+    "not in the top 1,000": 21,
+    "nothing in the top 10 has a label, so nobody knows": 364,
+    "re-ranker had one and put it below 10": 73
+  },
+  "labels_in_top_10": {
+    "E": 4510,
+    "S": 1477,
+    "C": 285,
+    "I": 455,
+    "no label": 13273
+  },
+  "nDCG@10, labelled results only": {
+    "all": {
+      "queries": 2000,
+      "BM25": [
+        0.6216,
+        0.6091,
+        0.6329
+      ],
+      "vectors": [
+        0.6448,
+        0.6327,
+        0.6566
+      ],
+      "full": [
+        0.6907,
+        0.6794,
+        0.7017
+      ],
+      "full minus BM25": [
+        0.0692,
+        0.0611,
+        0.0773
+      ],
+      "worse than BM25": 586
+    },
+    "1 or 2 words": {
+      "queries": 372,
+      "BM25": [
+        0.5375,
+        0.5046,
+        0.5694
+      ],
+      "vectors": [
+        0.5657,
+        0.5314,
+        0.5988
+      ],
+      "full": [
+        0.619,
+        0.5872,
+        0.6486
+      ],
+      "full minus BM25": [
+        0.0815,
+        0.062,
+        0.1021
+      ],
+      "worse than BM25": 101
+    },
+    "3 to 6 words": {
+      "queries": 1475,
+      "BM25": [
+        0.6443,
+        0.6308,
+        0.6576
+      ],
+      "vectors": [
+        0.6686,
+        0.6555,
+        0.682
+      ],
+      "full": [
+        0.712,
+        0.6999,
+        0.7235
+      ],
+      "full minus BM25": [
+        0.0677,
+        0.0593,
+        0.0768
+      ],
+      "worse than BM25": 439
+    },
+    "7 words or more": {
+      "queries": 153,
+      "BM25": [
+        0.6066,
+        0.5611,
+        0.6488
+      ],
+      "vectors": [
+        0.6084,
+        0.5651,
+        0.6471
+      ],
+      "full": [
+        0.6604,
+        0.6165,
+        0.7028
+      ],
+      "full minus BM25": [
+        0.0538,
+        0.0269,
+        0.0802
+      ],
+      "worse than BM25": 46
+    },
+    "has a number": {
+      "queries": 426,
+      "BM25": [
+        0.6245,
+        0.5987,
+        0.6498
+      ],
+      "vectors": [
+        0.6407,
+        0.6154,
+        0.6661
+      ],
+      "full": [
+        0.6956,
+        0.6713,
+        0.7191
+      ],
+      "full minus BM25": [
+        0.0711,
+        0.0533,
+        0.0884
+      ],
+      "worse than BM25": 123
+    },
+    "has a word in fewer than 5 products": {
+      "queries": 157,
+      "BM25": [
+        0.4572,
+        0.4048,
+        0.5067
+      ],
+      "vectors": [
+        0.5152,
+        0.4611,
+        0.5711
+      ],
+      "full": [
+        0.5734,
+        0.5273,
+        0.622
+      ],
+      "full minus BM25": [
+        0.1162,
+        0.0813,
+        0.1528
+      ],
+      "worse than BM25": 40
+    },
+    "says what it must not be": {
+      "queries": 178,
+      "BM25": [
+        0.5094,
+        0.4728,
+        0.5495
+      ],
+      "vectors": [
+        0.5188,
+        0.4837,
+        0.5569
+      ],
+      "full": [
+        0.5723,
+        0.5356,
+        0.6116
+      ],
+      "full minus BM25": [
+        0.0629,
+        0.035,
+        0.0903
+      ],
+      "worse than BM25": 52
+    }
+  }
+}

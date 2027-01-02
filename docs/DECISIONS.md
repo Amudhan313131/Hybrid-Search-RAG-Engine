@@ -366,3 +366,9 @@ Labelling a sample of the unlabelled results by hand would settle it.
 
 **Why** the test questions were asked once, after decision 55. Six questions were refused although their pages were given, and some of that looks fixable with another rule in the prompt. Adding the rule and asking again would turn the test questions into tuning questions.
 **Instead** the causes are listed in the findings as known limits.
+
+## 58. A failure is only counted where a label says so
+
+**What** the product failure analysis separates queries that are known to fail (152 of 2,000) from queries where nothing in the top 10 has a label (364).
+**Why** "platform shoes" scores 0.00 although its first results are platform shoes. Counting unlabelled results as failures would send the work to the wrong place.
+**Read by hand** only the eight worst queries of each kind. They show what can go wrong, not how often.

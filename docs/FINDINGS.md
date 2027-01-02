@@ -231,3 +231,16 @@ labels from one person, more than that cannot be said.
 **Faithful is not the same as correct.** All 7 wrong answers were fully supported by the pages they cite. Two
 correct answers were marked unfaithful: one gave 1.43% where 1,248 / 87,583 is 1.42%, and one
 explained what value at risk means, which the page does not.
+
+## Milestone 9: failures and a clean start (2 Jan 2027)
+
+The causes and examples are in [where it fails](FAILURES.md).
+
+| Finding | Evidence |
+|---|---|
+| **The right product is rarely lost in the search itself.** | Of 2,000 dev queries, 21 have no Exact product in the top 1,000 and 58 have one too low to be re-ranked. In 73 the re-ranker had one and put it below 10. |
+| For 364 queries nobody can tell. | Nothing in their top 10 has a label. |
+| Unusual words are the hardest. | With a word found in fewer than 5 products: 0.573 nDCG@10 over labelled results, against 0.691 for all queries. |
+| The full system is not better on every query. | It is ahead of BM25 for every kind of query, but behind it on 586 of 2,000 single ones. |
+| A clean clone runs with one command, both halves. | `docker compose up` built the image in 40 s, downloaded both releases and was ready after 79 s in total on a fast data-centre connection. `/search` and `/ask` both replied. Python's base image was already there, and a stand-in replaced the language model. |
+| **An update did not reach the service.** | After a `git pull`, `docker compose up` kept using the old image, so `/ask` was missing. The README now says to add `--build`. |
