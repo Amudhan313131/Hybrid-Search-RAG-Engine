@@ -8,7 +8,8 @@ re-ranker reorders the top 50, and an API serves the result. For the filings, PD
 chunked and searched, and a language model answers from the pages found, with quotes that are checked
 against the page. The write-up is being finished, and a demo page is next.
 
-New here? Start with [where it fails, and why](docs/FAILURES.md).
+New here? Read [how it was built, step by step](docs/HOW-IT-WAS-BUILT.md), in plain words, or
+[where it fails, and why](docs/FAILURES.md).
 
 **Headline, products:** nDCG@10 of 0.349 against 0.288 for tuned BM25, searching 1.2 million products for 8,956
 unseen test queries. The files the service runs score 0.348.
@@ -316,6 +317,7 @@ with `uv run pytest`.
 
 ## Docs
 
+- [How it was built, step by step](docs/HOW-IT-WAS-BUILT.md)
 - [Plan](docs/PLAN.md)
 - [Decision log](docs/DECISIONS.md)
 - [Findings log](docs/FINDINGS.md)
